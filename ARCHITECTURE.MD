@@ -1,0 +1,236 @@
+# Architecture
+
+## Overview
+
+Sprentor is a Bun/TypeScript Telegram bot that dispatches dot-prefixed commands to typed action handlers. It uses MTCute for Telegram connectivity, RxJS for event processing and adaptive throttling, and Prisma with SQLite for persistent chat/user action grants.
+
+External media commands are implemented with `yt-dlp` and `ffmpeg`. Downloaded files are cached in a host-mounted or container-mounted directory and sent back through Telegram.
+
+## Runtime Model
+
+```text
+Telegram message
+  -> MTCute Dispatcher (index.ts)
+  -> Envelope and route lookup
+  -> RxJS command.dispatch event
+  -> Router dependency resolution and middleware
+  -> Telegram action handler
+  -> Telegram and/or Prisma side effects
+  -> command.succeeded or command.failed event
+  -> per-user error-rate stream and adaptive throttle
+```
+
+The application is an intentionally small, event-driven process in `index.ts`:
+
+1. Creates the Prisma SQLite client through `PrismaLibSql`.
+2. Creates and configures the MTCute Telegram client.
+3. Builds a command-to-route map from action classes.
+4. Registers singleton dependencies in `createRouter()`.
+5. Registers action routes and middleware.
+6. Converts incoming Telegram messages into `Envelope` objects.
+7. Dispatches commands through an RxJS `Subject<DomainEvent>`.
+8. Processes success/failure events and adaptive rate information.
+9. Starts the Telegram client and subscribes to the final streams.
+
+## Repository Layout
+
+```text
+index.ts                 Application composition root and RxJS event pipelines
+actions/                 Telegram command implementations and authorization rules
+lib/                     Router, DI container, envelope, downloader, and shared types
+services/                Configuration, auth, and domain event infrastructure
+prisma/                  SQLite schema and migration history
+prisma/migrations/       Versioned Prisma migrations
+tests/                   Bun test coverage for router and media download behavior
+.github/workflows/       Deployment automation
+.env.example             Host-side Docker Compose volume settings
+.env.docker.example      Settings supplied inside the application container
+Dockerfile               Bun, Python, ffmpeg, and yt-dlp runtime image
+Dockerfile               Container build and default startup command
+docker-compose.yml       Application service and persistent mount configuration
+docker-entrypoint.sh     Optional migration-plus-start entrypoint
+```
+
+## Core Modules
+
+### Application composition: `index.ts`
+
+`index.ts` is the only process entry point and owns the application wiring:
+
+- Initializes Prisma with `DATABASE_URL` and `PrismaLibSql`.
+- Initializes `TelegramClient` with `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, and `TELEGRAM_SESSION_PATH`.
+- Creates the router and domain event bus.
+- Registers `AuthService`, `EventEmitter`, `TelegramClient`, `ConfigService`, and `PrismaClient` as singletons.
+- Registers six action routes: image storage, image lookup, video download, grant, grant to group, and revoke.
+- Builds `COMMAND_HANDLERS` from each action's static `command` array and `slug`.
+- Sends recognized dot-prefixed commands to `command.dispatch` events.
+
+The source currently includes TODO and commented middleware logic around authentication and request-scoped dependencies. Route-specific `authorize()` implementations are therefore the main active authorization boundary.
+
+### Action layer: `actions/`
+
+Actions implement `TelegramAction` with static route metadata and command aliases:
+
+- `DownloadVideoAction` (`.dlv`) downloads and streams a video, using an existing downloaded file as a cache.
+- `ImgBBStoreAction` stores media through the ImageBB API.
+- `ImageBBGetAction` retrieves stored media metadata or content.
+- `GrantAction` (`.grant`) gives a target user access to an action in a chat.
+- `GrantToGroupAction` grants access across a group context.
+- `RevokeAction` removes an existing chat access grant.
+
+Actions receive resolved dependencies and operate on the shared `Envelope`. Each action may define `authorize(envelope)`; `registerControllers()` calls it before `handle(envelope)`.
+
+### Router and dependency injection: `lib/router.ts`
+
+`createRouter()` provides a small in-process framework:
+
+- Routes use versioned slugs such as `v1.download_stream_video`.
+- Dependencies are constructor tokens or string keys.
+- Singleton dependencies are cached after first resolution.
+- Request-scoped dependencies are represented in the API but the application comment indicates resolution is not complete.
+- Routes declare constructor dependencies that are resolved before invocation.
+- Before/after middleware is attached by route and receives the same mutable `Envelope`.
+- Route and middleware exceptions are collected in the envelope and passed to registered error handlers.
+
+`lib/register_controller.ts` adapts static action classes into router routes. It resolves each action dependency once for construction, verifies authorization, and calls `handle()`.
+
+### Envelope: `lib/envelope.ts`
+
+`createEnvelope()` creates a correlation ID and initializes routing state:
+
+- `correlationId`
+- `isCommand`
+- `isAdmin`
+- `isAuthorized`
+- `username`
+- `userId`
+- `messageText`
+- `failed`
+- `errors`
+
+Index-specific Telegram fields such as `msg`, sender, and chat context are assigned after receiving an update.
+
+### Media system: `lib/downloader.ts`
+
+Media downloads use Bun shell execution to invoke `yt-dlp`:
+
+- `downloadMediaObject()` creates a cache directory and resolves the downloaded file.
+- `downloadMedia()` provides an alternate output-path-oriented API.
+- Audio and video use separate format selectors.
+- Video downloads request MP4 merge output where possible.
+- `DownloadVideoAction` retries up to three times and caches files under `DOWNLOADS_PATH/video/<sha256(url)>`.
+
+### Event system: `services/event_emitter.service.ts`
+
+The domain event union contains:
+
+- `telegram.message.received`
+- `command.dispatch`
+- `command.succeeded`
+- `command.failed`
+
+`EventEmitter` is a thin wrapper around the shared RxJS subject. The RxJS pipeline is not a durable queue: events exist only in process memory and are lost on restart.
+
+## Data Model and Persistence
+
+Prisma uses SQLite through `@prisma/adapter-libsql`.
+
+`ChatAccessGrant` stores:
+
+- Target Telegram user name and ID
+- Target Telegram chat ID
+- Action slug, for example `v1.download_stream_video`
+- Granting user and grant timestamp
+- Soft-deletion fields
+- Update and audit remarks
+
+Authorization for downloads checks for a non-deleted matching `chatAccessGrant` for the current chat, user, and action slug. If no grant exists, the configured administrator username fallback is used.
+
+The SQLite database is normally persisted at `prisma/data/dev.db`, as configured by `DATABASE_URL` and the Docker Compose DB volume.
+
+Downloaded media is stored outside the database under `DOWNLOADS_PATH` and can be cached across restarts when the directory is mounted.
+
+## Reliability and Throttling
+
+The event pipeline tracks per-user success/failure counts in memory:
+
+- `command.succeeded` and `command.failed` update total and error counts.
+- Error rate is `errors / total` for each username or user ID.
+- Users above a `0.4` drop threshold are dropped.
+- The remaining users receive delays of 3 seconds at a 20% error rate, 1 second at 10%, or 200 ms otherwise.
+- The dispatch stream processes one command at a time.
+
+Counts are not persisted and grow without cleanup; restarting the process resets both observations and adaptive thresholds.
+
+## Deployment
+
+The Docker image is based on `oven/bun:1` and adds:
+
+- `ffmpeg`
+- Python 3
+- `yt-dlp`
+- Bun dependencies
+
+The image builds Prisma migrations and generates the Prisma client during build, then runs migrations again on container startup before starting `bun run index.ts`.
+
+Docker Compose supplies:
+
+- `.env.docker` for Telegram, database, ImageBB, and application settings
+- `/app/prisma/data` for SQLite persistence
+- `/app/downloads` for media cache
+- `/app/data` for Telegram session and application state
+- An external `home-server-net` Docker network
+- A 1 CPU and 1 GB memory limit
+
+The deployment workflow is in `.github/workflows/deploy.yml`; verify its contents and repository secrets before relying on an automated deployment.
+
+## Configuration
+
+Required or application-dependent environment variables include:
+
+- `TELEGRAM_API_ID`
+- `TELEGRAM_API_HASH`
+- `TELEGRAM_SESSION_PATH`
+- `ADMIN_USER_NAME`
+- `ADMIN_USER_ID`
+- `DATABASE_URL`
+- `DOWNLOADS_PATH`
+- `IMGBB_API_KEY`
+
+Host Compose variables in `.env.example` are:
+
+- `DB_PATH`
+- `DOWNLOADS_PATH`
+- `DATA_PATH`
+
+## Development and Test Entry Points
+
+From a fresh checkout:
+
+```bash
+bun install
+bunx --bun prisma migrate dev --name init
+bunx --bun prisma generate
+bun run index.ts
+```
+
+`yt-dlp` and `ffmpeg` must also be available locally. Tests are run with Bun:
+
+```bash
+bun test
+bun test --watch
+bun test --watch downloader.test.ts
+```
+
+The suite contains router dependency and middleware tests plus live `yt-dlp` availability/download tests.
+
+## Known Architectural Boundaries
+
+- The project is a long-running single process, not a worker fleet or HTTP service.
+- Telegram session state and SQLite persistence are filesystem-backed.
+- RxJS event state is local and in memory.
+- Authorization is split between administrator-name checks and per-chat Prisma grants.
+- Middleware and router infrastructure are custom rather than built on a web framework.
+- Request-scoped dependency resolution is unfinished.
+- `errorRate$` has no cleanup policy for old users or unbounded state growth.
+- Several downloader and envelope code paths need environment and message-shape assumptions to be valid.
