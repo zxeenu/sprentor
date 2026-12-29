@@ -46,3 +46,9 @@ bunx --bun prisma generate
 
 Test Count
 3
+
+## Story requests
+
+`.story the time Dave got locked in the airlock`, or `.story` as a reply to a message, asks Story studio for a video. Sprentor saves the request in a shared Turso database, reacts 👀 and carries on. The studio does the rest when it's on.
+
+Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in `.env.docker`, then allow people with `.grant .story` or `.grant_to_group .story`. Each person gets 3 stories in 24 hours, and everyone together 10. The admin has no limit.

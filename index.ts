@@ -15,6 +15,7 @@ import { ConfigService } from './services/config.service'
 import { EventEmitter, type CommandDispatch, type CommandFailed, type CommandSucceeded, type DomainEvent, type TelegramMessageReceived } from './services/event_emitter.service'
 import { GrantAction } from './actions/grant.action'
 import { RevokeAction } from './actions/revoke.action'
+import { StoryAction } from './actions/story.action'
 import { PrismaClient } from './lib/generated/prisma/client'
 import { PrismaLibSql } from '@prisma/adapter-libsql'
 import { GrantToGroupAction } from './actions/grant_to_group.action'
@@ -48,6 +49,7 @@ const REGISTERED_ACTIONS = [
   { cls: ImgBBStoreAction, deps: [TelegramClient, AuthService, PrismaClient] },
   { cls: ImageBBGetAction, deps: [TelegramClient, AuthService, PrismaClient] },
   { cls: DownloadVideoAction, deps: [TelegramClient, AuthService, PrismaClient] },
+  { cls: StoryAction, deps: [TelegramClient, AuthService, PrismaClient] },
   { cls: GrantAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] },
   { cls: GrantToGroupAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] },
   { cls: RevokeAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] }
@@ -231,7 +233,7 @@ dp.onNewMessage((msg) => {
     env.userId = msg.sender.id
     env.msg = msg
 
-    const cmd = env.messageText.split(' ').at(0)
+    const cmd = env.messageText.split(/\s+/).at(0)
     const route = COMMAND_HANDLERS[cmd as keyof typeof COMMAND_HANDLERS]
 
     if (!route) {
