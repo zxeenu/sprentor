@@ -26,9 +26,9 @@ export type Outcome = 'added' | 'already' | 'person-limit' | 'total-limit'
 let client: Client | null = null
 
 function connect() {
-  const url = process.env.TURSO_DATABASE_URL
-  if (!url) throw new Error('TURSO_DATABASE_URL is not set, so .story is off')
-  client ??= createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN || undefined })
+  const url = process.env.STORY_EVENTS_URL
+  if (!url) throw new Error('STORY_EVENTS_URL is not set, so .story is off')
+  client ??= createClient({ url, authToken: process.env.STORY_EVENTS_TOKEN || undefined })
   return client
 }
 

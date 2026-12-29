@@ -8,7 +8,7 @@ import { requestStory, STALE_AFTER, storyText, type StoryRequest } from '../lib/
 
 const file = join(tmpdir(), `story-events-${process.pid}.db`)
 rmSync(file, { force: true })
-process.env.TURSO_DATABASE_URL = `file:${file}`
+process.env.STORY_EVENTS_URL = `file:${file}`
 const ask = (messageId: number, fromId: number): StoryRequest => ({ chatId: -100, messageId, chatTitle: 'Group', fromId, fromName: 'Dave', text: 'airlock' })
 const DAY = 24 * 60 * 60 * 1000
 

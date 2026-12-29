@@ -53,4 +53,4 @@ Test Count
 
 The studio makes the `events` table. Until it has, `.story` reacts 👎 and logs why.
 
-Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in `.env.docker`, then allow people with `.grant .story` or `.grant_to_group .story`. Each person gets 3 stories in 24 hours, and everyone together 10. The admin has no limit.
+Set `STORY_EVENTS_URL` and `STORY_EVENTS_TOKEN` in `.env.docker`, then allow people with `.grant .story` or `.grant_to_group .story`. Each person gets 3 stories in 24 hours, and everyone together 10. The admin has no limit.
