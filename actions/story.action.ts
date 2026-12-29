@@ -17,7 +17,7 @@ const REPLIES: Partial<Record<Outcome, string>> = {
 export class StoryAction implements TelegramAction {
   public static readonly slug = 'v1.request_story'
   public static readonly command = ['.story']
-  public static readonly meta = { description: 'Ask Story studio for a video' }
+  public static readonly meta = { description: 'Turn an idea, or the message you reply to, into a story video' }
 
   constructor(
     private readonly tg: TelegramClient,

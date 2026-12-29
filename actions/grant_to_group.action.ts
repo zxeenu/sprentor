@@ -8,7 +8,7 @@ import type { ConfigService } from '../services/config.service'
 export class GrantToGroupAction implements TelegramAction {
   public static readonly slug = 'v1.grant_to_group_access'
   public static readonly command = ['.grant_to_group']
-  public static readonly meta = { description: 'grant access to a group' }
+  public static readonly meta = { description: 'Give everyone here a command: .grant_to_group .dlv', adminOnly: true }
 
   constructor(
     private readonly config: ConfigService,

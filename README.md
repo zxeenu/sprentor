@@ -47,6 +47,10 @@ bunx --bun prisma generate
 Test Count
 3
 
+## Which commands can I use?
+
+`.help` or `.commands` lists the commands that you can use in that chat. Like the others, it has to be granted first: `.grant .help` or `.grant_to_group .help`.
+
 ## Story requests
 
 `.story the time Dave got locked in the airlock`, or `.story` as a reply to a message, asks Story studio for a video. Sprentor saves the request in a shared Turso database, reacts 👀 and carries on. The studio does the rest when it's on. A request goes stale after 12 hours (`stale_at`), and is then neither made nor posted.

@@ -8,7 +8,7 @@ import type { PrismaClient } from '../lib/generated/prisma/client'
 export class RevokeAction implements TelegramAction {
   public static readonly slug = 'v1.revoke_access'
   public static readonly command = ['.revoke']
-  public static readonly meta = { description: 'revoke access' }
+  public static readonly meta = { description: 'Take a command away: reply to them with .revoke .dlv', adminOnly: true }
 
   constructor(
     private readonly config: ConfigService,
