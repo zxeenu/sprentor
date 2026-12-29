@@ -8,7 +8,7 @@ import { getTelegramMsgPolicyData } from '../lib/helpers'
 export class ImageBBGetAction implements TelegramAction {
   public static readonly slug = 'v1.imgbb_get_link'
   public static readonly command = ['.imgbb-link']
-  public static readonly meta = { description: 'Get link imgbb dump' }
+  public static readonly meta = { description: 'Get the imgbb link' }
 
   constructor(
     private readonly tg: TelegramClient,

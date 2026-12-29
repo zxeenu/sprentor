@@ -14,7 +14,7 @@ import { sleep } from 'bun'
 export class DownloadVideoAction implements TelegramAction {
   public static readonly slug = 'v1.download_stream_video'
   public static readonly command = ['.dlv']
-  public static readonly meta = { description: 'Download and stream video' }
+  public static readonly meta = { description: 'Download a video from a link, or from the link you reply to' }
 
   constructor(
     private readonly tg: TelegramClient,

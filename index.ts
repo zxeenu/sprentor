@@ -16,6 +16,7 @@ import { EventEmitter, type CommandDispatch, type CommandFailed, type CommandSuc
 import { GrantAction } from './actions/grant.action'
 import { RevokeAction } from './actions/revoke.action'
 import { StoryAction } from './actions/story.action'
+import { HelpAction } from './actions/help.action'
 import { PrismaClient } from './lib/generated/prisma/client'
 import { PrismaLibSql } from '@prisma/adapter-libsql'
 import { GrantToGroupAction } from './actions/grant_to_group.action'
@@ -50,6 +51,7 @@ const REGISTERED_ACTIONS = [
   { cls: ImageBBGetAction, deps: [TelegramClient, AuthService, PrismaClient] },
   { cls: DownloadVideoAction, deps: [TelegramClient, AuthService, PrismaClient] },
   { cls: StoryAction, deps: [TelegramClient, AuthService, PrismaClient] },
+  { cls: HelpAction, deps: [TelegramClient, AuthService, PrismaClient, ConfigService] },
   { cls: GrantAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] },
   { cls: GrantToGroupAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] },
   { cls: RevokeAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] }
@@ -78,6 +80,9 @@ console.log(COMMAND_HANDLERS)
 // Configs
 const config = new ConfigService()
 config.setCommandHandlers(COMMAND_HANDLERS)
+config.setCommands(
+  REGISTERED_ACTIONS.map(({ cls }) => ({ slug: cls.slug, names: cls.command, description: cls.meta.description, adminOnly: 'adminOnly' in cls.meta }))
+)
 
 // -----------------------------
 // Telegram client

@@ -11,7 +11,7 @@ import { getTelegramMsgPolicyData } from '../lib/helpers'
 export class ImgBBStoreAction implements TelegramAction {
   public static readonly slug = 'v1.img_bb_store'
   public static readonly command = ['.imgbb', '.steal', '.yoink']
-  public static readonly meta = { description: 'Upload an imgbb. Hahahaha' }
+  public static readonly meta = { description: 'Upload a picture to imgbb. Hahahaha' }
 
   constructor(
     private readonly tg: TelegramClient,
