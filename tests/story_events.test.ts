@@ -19,6 +19,11 @@ test('story text comes from the command, the reply, or both', () => {
   expect(storyText('.story  ', '')).toBe('')
 })
 
+test('without the table that the studio makes, a request fails', async () => {
+  expect(requestStory(ask(1, 7))).rejects.toThrow('no such table')
+  await createClient({ url: `file:${file}` }).execute('create table events (id text primary key not null, type text not null, at integer not null, stale_at integer not null, payload text not null)')
+})
+
 test('requests are saved once, and limited per person and per day', async () => {
   const now = Date.now()
   expect(await requestStory(ask(1, 7), false, now - 2 * DAY)).toBe('added')

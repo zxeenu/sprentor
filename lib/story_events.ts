@@ -2,7 +2,8 @@ import { createClient, type Client } from '@libsql/client'
 
 /**
  * Hands story requests to Story studio through a Turso database that both can reach. Sprentor only writes down
- * what was asked for. The studio picks it up when it's on, and does the rest.
+ * what was asked for. The studio picks it up when it's on, and does the rest. It also makes the table and changes
+ * it when needed, so without one a request fails, and .story says so.
  */
 export type StoryRequest = {
   chatId: number
@@ -23,7 +24,6 @@ export const LIMITS = { perPerson: 3, total: 10, length: 2000 }
 export type Outcome = 'added' | 'already' | 'person-limit' | 'total-limit'
 
 let client: Client | null = null
-let ready: Promise<unknown> | null = null
 
 function connect() {
   const url = process.env.TURSO_DATABASE_URL
@@ -43,13 +43,6 @@ function inTime<T>(work: Promise<T>): Promise<T> {
 
 async function add(request: StoryRequest, unlimited: boolean, now: number): Promise<Outcome> {
   const db = connect()
-  ready ??= db.execute('create table if not exists events (id text primary key, type text not null, at integer not null, stale_at integer not null, payload text not null)')
-  await ready.catch((error) => {
-    // Try again with the next request.
-    ready = null
-    throw error
-  })
-
   const id = `telegram:${request.chatId}:${request.messageId}`
   const { rows } = await db.execute({
     sql: `select count(*) as total,
