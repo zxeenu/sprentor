@@ -14,7 +14,10 @@ export type StoryRequest = {
   text: string
 }
 
-const DAY = 24 * 60 * 60 * 1000
+const HOUR = 60 * 60 * 1000
+const DAY = 24 * HOUR
+/** After this the joke is old: the studio doesn't start on it, or post it. */
+export const STALE_AFTER = 12 * HOUR
 const TIMEOUT = 10_000
 export const LIMITS = { perPerson: 3, total: 10, length: 2000 }
 export type Outcome = 'added' | 'already' | 'person-limit' | 'total-limit'
@@ -40,7 +43,7 @@ function inTime<T>(work: Promise<T>): Promise<T> {
 
 async function add(request: StoryRequest, unlimited: boolean, now: number): Promise<Outcome> {
   const db = connect()
-  ready ??= db.execute('create table if not exists events (id text primary key, type text not null, at integer not null, payload text not null)')
+  ready ??= db.execute('create table if not exists events (id text primary key, type text not null, at integer not null, stale_at integer not null, payload text not null)')
   await ready.catch((error) => {
     // Try again with the next request.
     ready = null
@@ -61,8 +64,8 @@ async function add(request: StoryRequest, unlimited: boolean, now: number): Prom
   if (!unlimited && Number(counts.total) >= LIMITS.total) return 'total-limit'
 
   const { rowsAffected } = await db.execute({
-    sql: "insert into events (id, type, at, payload) values (?, 'story.requested', ?, ?) on conflict (id) do nothing",
-    args: [id, now, JSON.stringify(request)]
+    sql: "insert into events (id, type, at, stale_at, payload) values (?, 'story.requested', ?, ?, ?) on conflict (id) do nothing",
+    args: [id, now, now + STALE_AFTER, JSON.stringify(request)]
   })
   return rowsAffected ? 'added' : 'already'
 }

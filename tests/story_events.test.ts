@@ -4,7 +4,7 @@ import { rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { StoryAction } from '../actions/story.action'
-import { requestStory, storyText, type StoryRequest } from '../lib/story_events'
+import { requestStory, STALE_AFTER, storyText, type StoryRequest } from '../lib/story_events'
 
 const file = join(tmpdir(), `story-events-${process.pid}.db`)
 rmSync(file, { force: true })
@@ -31,8 +31,10 @@ test('requests are saved once, and limited per person and per day', async () => 
   for (let i = 0; i < 6; i++) expect(await requestStory(ask(10 + i, 20 + i), false, now)).toBe('added')
   expect(await requestStory(ask(30, 40), false, now)).toBe('total-limit')
 
-  const { rows } = await createClient({ url: `file:${file}` }).execute("select type, payload from events where id = 'telegram:-100:2'")
+  const { rows } = await createClient({ url: `file:${file}` }).execute("select type, at, stale_at, payload from events where id = 'telegram:-100:2'")
   expect(rows[0]!.type).toBe('story.requested')
+  expect(Number(rows[0]!.at)).toBe(now)
+  expect(Number(rows[0]!.stale_at)).toBe(now + STALE_AFTER)
   expect(JSON.parse(String(rows[0]!.payload))).toEqual(ask(2, 7))
 })
 
