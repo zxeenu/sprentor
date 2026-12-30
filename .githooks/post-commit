@@ -1,0 +1,8 @@
+#!/bin/sh
+# After `git commit <file>`, the index still has the file as it was before pre-commit formatted it.
+todo=$(git rev-parse --git-path formatted-files)
+[ -f "$todo" ] || exit 0
+while IFS= read -r file; do
+  git reset -q -- "$file"
+done < "$todo"
+rm -f "$todo"

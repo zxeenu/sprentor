@@ -3,7 +3,12 @@
   "module": "index.ts",
   "type": "module",
   "private": true,
+  "scripts": {
+    "format": "biome format --write .",
+    "prepare": "git config core.hooksPath .githooks || true"
+  },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@types/bun": "latest",
     "prisma": "^7.10.1"
   },

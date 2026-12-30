@@ -81,3 +81,7 @@ On GitHub, open Actions > Restart Sprentor > Run workflow. It restarts the conta
 ## Tests before a deploy
 
 A push to `main` runs the typecheck and the tests first, and only deploys when they pass. Pull requests run them too. The tests that download from YouTube are skipped there. They run where yt-dlp is installed.
+
+## Formatting
+
+Biome formats the staged files before every commit. `bun install` switches that on. To format everything by hand: `bun run format`.
