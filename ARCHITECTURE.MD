@@ -154,7 +154,7 @@ Downloaded media is stored outside the database under `DOWNLOADS_PATH` and can b
 ## Reliability
 
 - `lib/run_command.ts` turns the outcome of each command into `command.succeeded` or `command.failed`.
-- The dispatch stream processes one command at a time, except that `.disable` and `.enable` don't wait for the others.
+- `lib/command_queue.ts` processes one command at a time, except that `.disable` and `.enable` don't wait for the others.
 
 ## Deployment
 
