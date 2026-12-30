@@ -1,6 +1,6 @@
 import { TelegramClient } from '@mtcute/bun'
 import { Dispatcher } from '@mtcute/dispatcher'
-import { Subject, timer } from 'rxjs'
+import { merge, Subject, timer } from 'rxjs'
 import { filter, map, mergeMap, scan, share, tap, withLatestFrom } from 'rxjs/operators'
 import { DownloadVideoAction } from './actions/download_video.action'
 import { ImageBBGetAction } from './actions/img_bb_get.action'
@@ -10,13 +10,16 @@ import { registerControllers } from './lib/register_controller'
 import { createRouter, type Envelope } from './lib/router'
 import { tryCatch } from './lib/try_catch'
 import type { SlugString } from './lib/types'
+import { startVideoCleanup } from './lib/video_cleanup'
 import { AuthService } from './services/auth.service'
+import { CommandSwitchService } from './services/command_switch.service'
 import { ConfigService } from './services/config.service'
 import { EventEmitter, type CommandDispatch, type CommandFailed, type CommandSucceeded, type DomainEvent, type TelegramMessageReceived } from './services/event_emitter.service'
 import { GrantAction } from './actions/grant.action'
 import { RevokeAction } from './actions/revoke.action'
 import { StoryAction } from './actions/story.action'
 import { HelpAction } from './actions/help.action'
+import { SwitchAction } from './actions/switch.action'
 import { PrismaClient } from './lib/generated/prisma/client'
 import { PrismaLibSql } from '@prisma/adapter-libsql'
 import { GrantToGroupAction } from './actions/grant_to_group.action'
@@ -51,10 +54,11 @@ const REGISTERED_ACTIONS = [
   { cls: ImageBBGetAction, deps: [TelegramClient, AuthService, PrismaClient] },
   { cls: DownloadVideoAction, deps: [TelegramClient, AuthService, PrismaClient] },
   { cls: StoryAction, deps: [TelegramClient, AuthService, PrismaClient] },
-  { cls: HelpAction, deps: [TelegramClient, AuthService, PrismaClient, ConfigService] },
+  { cls: HelpAction, deps: [TelegramClient, AuthService, PrismaClient, ConfigService, CommandSwitchService] },
   { cls: GrantAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] },
   { cls: GrantToGroupAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] },
-  { cls: RevokeAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] }
+  { cls: RevokeAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] },
+  { cls: SwitchAction, deps: [ConfigService, AuthService, CommandSwitchService, TelegramClient] }
 ]
 
 // -----------------------------
@@ -107,13 +111,15 @@ router.registerDependency(EventEmitter, 'singleton', () => new EventEmitter(even
 router.registerDependency(TelegramClient, 'singleton', () => tg)
 router.registerDependency(ConfigService, 'singleton', () => config)
 router.registerDependency(PrismaClient, 'singleton', () => prisma)
+const switches = new CommandSwitchService(prisma, router.resolveDependency(AuthService))
+router.registerDependency(CommandSwitchService, 'singleton', () => switches)
 
 // request scope dep resolution is broken. fix later
 
 // -----------------------------
 // Route Reg
 // -----------------------------
-registerControllers(router, REGISTERED_ACTIONS)
+registerControllers(router, REGISTERED_ACTIONS, { switches, tg })
 
 // -----------------------------
 // Middleware
@@ -142,17 +148,27 @@ router.registerErrorHandler((obj) => {
 // -----------------------------
 // Business logic: mark failed messages
 // -----------------------------
-const dispatch$ = eventBus$.pipe(
-  filter((e): e is CommandDispatch => e.type === 'command.dispatch'),
-  mergeMap(async (e) => {
-    const { data, error } = await tryCatch(router.dispatch(e.payload.route, e.payload.env))
-    // const result = await router.dispatch(e.payload.route, e.payload.env)
-    if (error) {
-      console.error(error)
-      return CommandFailed(e.payload.env, e.payload.env.errors)
-    }
-    return CommandSucceeded(e.payload.env)
-  }, 1),
+const runCommand = async (e: CommandDispatch) => {
+  const { data, error } = await tryCatch(router.dispatch(e.payload.route, e.payload.env))
+  // const result = await router.dispatch(e.payload.route, e.payload.env)
+  if (error) {
+    console.error(error)
+    return CommandFailed(e.payload.env, e.payload.env.errors)
+  }
+  return CommandSucceeded(e.payload.env)
+}
+const commands$ = eventBus$.pipe(filter((e): e is CommandDispatch => e.type === 'command.dispatch'))
+const isSwitch = (e: CommandDispatch) => e.payload.route === SwitchAction.slug
+
+// Commands run one at a time. The killswitch has a line of its own, so it doesn't wait for a slow download, and it
+// also stops the commands that are still waiting.
+const dispatch$ = merge(
+  commands$.pipe(
+    filter((e) => !isSwitch(e)),
+    mergeMap(runCommand, 1)
+  ),
+  commands$.pipe(filter(isSwitch), mergeMap(runCommand, 1))
+).pipe(
   tap((ev) => eventBus$.next(ev)), // push results back into the bus
   share()
 )
@@ -257,10 +273,18 @@ dp.onNewMessage((msg) => {
 // -----------------------------
 // Start Telegram client
 // -----------------------------
-await tg.start()
+const self = await tg.start()
+if (!process.env.ADMIN_USER_ID?.trim()) {
+  console.warn(`ADMIN_USER_ID is not set, so nobody is the admin. The account that sprentor is signed in to has the ID ${self.id}`)
+}
 
 // -----------------------------
 // Subscribe to the final stream
 // -----------------------------
 dispatch$.subscribe()
 adaptiveThrottled$.subscribe()
+
+// -----------------------------
+// Clear old downloads
+// -----------------------------
+startVideoCleanup()

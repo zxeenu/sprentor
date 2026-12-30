@@ -1,4 +1,5 @@
 import { type TelegramClient } from '@mtcute/bun'
+import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
 import type { TelegramAction } from '../lib/types'
 import type { AuthService } from '../services/auth.service'
@@ -40,8 +41,8 @@ export class ImageBBGetAction implements TelegramAction {
 
   async handle(envelope: Envelope) {
     if (!envelope.msg) throw new Error('No msg found')
-    this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👍' })
-    this.tg.replyText(envelope.msg, 'https://zxeenu.imgbb.com/')
+    await react(this.tg, envelope.msg, '👍')
+    await this.tg.replyText(envelope.msg, 'https://zxeenu.imgbb.com/')
     return
   }
 }

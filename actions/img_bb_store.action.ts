@@ -2,6 +2,7 @@ import { Photo, type TelegramClient } from '@mtcute/bun'
 import { mkdir } from 'fs/promises'
 import { join } from 'path'
 import { getPath } from '../lib/path'
+import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
 import type { TelegramAction } from '../lib/types'
 import type { AuthService } from '../services/auth.service'
@@ -90,7 +91,7 @@ export class ImgBBStoreAction implements TelegramAction {
       'message': replyTo.id
     })
 
-    this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👀' })
+    await react(this.tg, envelope.msg, '👀')
 
     let hasDownloaded = false
     for (const msg of groupMsg) {
@@ -103,11 +104,11 @@ export class ImgBBStoreAction implements TelegramAction {
     }
 
     if (hasDownloaded) {
-      this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👍' })
+      await react(this.tg, envelope.msg, '👍')
       return
     }
 
-    this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👎' })
+    await react(this.tg, envelope.msg, '👎')
   }
 
   async singleMediaHandle(envelope: Envelope) {
@@ -120,15 +121,15 @@ export class ImgBBStoreAction implements TelegramAction {
       return
     }
 
-    this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👀' })
+    await react(this.tg, envelope.msg, '👀')
 
     if (media.type === 'photo') {
       await this.downloadImage(media)
-      this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👍' })
+      await react(this.tg, envelope.msg, '👍')
       return
     }
 
-    this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👎' })
+    await react(this.tg, envelope.msg, '👎')
     return
   }
 }

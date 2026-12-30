@@ -51,6 +51,15 @@ Test Count
 
 `.help` or `.commands` lists the commands that you can use in that chat. Like the others, it has to be granted first: `.grant .help` or `.grant_to_group .help`.
 
+## Switching commands off
+
+Only the admin can do this. It works in every chat, for everyone but the admin, and lasts until it's undone, also after a restart.
+
+- `.disable .dlv` switches one command off, under all its names. `.enable .dlv` switches it back on.
+- `.disable all` switches everything off. `.enable all` undoes that, but a command that was switched off by name stays off.
+
+It works at once, also for commands that are still waiting their turn. One that is already running is not stopped. Whoever uses a command that's off gets a 👎, and `.help` shows what's off. Grants are kept.
+
 ## Story requests
 
 `.story the time Dave got locked in the airlock`, or `.story` as a reply to a message, asks Story studio for a video. Sprentor saves the request in a shared Turso database, reacts 👀 and carries on. The studio does the rest when it's on. A request goes stale after 12 hours (`stale_at`), and is then neither made nor posted.
@@ -58,3 +67,9 @@ Test Count
 The studio makes the `events` table. Until it has, `.story` reacts 👎 and logs why.
 
 Set `STORY_EVENTS_URL` and `STORY_EVENTS_TOKEN` in `.env.docker`, then allow people with `.grant .story` or `.grant_to_group .story`. Each person gets 3 stories in 24 hours, and everyone together 10. The admin has no limit.
+
+## Settings to know about
+
+`ADMIN_USER_ID` in `.env.docker` is your numeric Telegram ID. The admin is known by that and not by username, and without it nobody is the admin. If it's missing, the log shows the ID of the account that sprentor is signed in to.
+
+Downloaded videos older than a day are deleted when sprentor starts, and every 6 hours after that.
