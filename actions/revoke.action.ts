@@ -44,7 +44,7 @@ export class RevokeAction implements TelegramAction {
       return
     }
 
-    const actionSlug = this.config.commandHandlers?.[actionCommandSlug]
+    const actionSlug = this.config.commandHandlers.get(actionCommandSlug)
     if (!actionSlug) {
       await react(this.tg, envelope.msg, '👎')
       return

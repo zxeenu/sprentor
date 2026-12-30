@@ -2,7 +2,7 @@
 
 ## Overview
 
-Sprentor is a Bun/TypeScript Telegram bot that dispatches dot-prefixed commands to typed action handlers. It uses MTCute for Telegram connectivity, RxJS for event processing and adaptive throttling, and Prisma with SQLite for persistent chat/user action grants.
+Sprentor is a Bun/TypeScript Telegram bot that dispatches dot-prefixed commands to typed action handlers. It uses MTCute for Telegram connectivity, RxJS for event processing, and Prisma with SQLite for persistent chat/user action grants.
 
 External media commands are implemented with `yt-dlp` and `ffmpeg`. Downloaded files are cached in a host-mounted or container-mounted directory and sent back through Telegram.
 
@@ -17,7 +17,6 @@ Telegram message
   -> Telegram action handler
   -> Telegram and/or Prisma side effects
   -> command.succeeded or command.failed event
-  -> per-user error-rate stream and adaptive throttle
 ```
 
 The application is an intentionally small, event-driven process in `index.ts`:
@@ -29,7 +28,7 @@ The application is an intentionally small, event-driven process in `index.ts`:
 5. Registers action routes and middleware.
 6. Converts incoming Telegram messages into `Envelope` objects.
 7. Dispatches commands through an RxJS `Subject<DomainEvent>`.
-8. Processes success/failure events and adaptive rate information.
+8. Puts each command's success or failure back on the event bus.
 9. Starts the Telegram client and subscribes to the final streams.
 
 ## Repository Layout
@@ -153,17 +152,10 @@ The SQLite database is normally persisted at `prisma/data/dev.db`, as configured
 
 Downloaded media is stored outside the database under `DOWNLOADS_PATH` and can be cached across restarts when the directory is mounted. `lib/video_cleanup.ts` deletes videos older than a day, at startup and every 6 hours.
 
-## Reliability and Throttling
+## Reliability
 
-The event pipeline tracks per-user success/failure counts in memory:
-
-- `command.succeeded` and `command.failed` update total and error counts.
-- Error rate is `errors / total` for each username or user ID.
-- Users above a `0.4` drop threshold are dropped.
-- The remaining users receive delays of 3 seconds at a 20% error rate, 1 second at 10%, or 200 ms otherwise.
+- `lib/run_command.ts` turns the outcome of each command into `command.succeeded` or `command.failed`.
 - The dispatch stream processes one command at a time, except that `.disable` and `.enable` don't wait for the others.
-
-Counts are not persisted and grow without cleanup; restarting the process resets both observations and adaptive thresholds.
 
 ## Deployment
 
@@ -234,5 +226,4 @@ The suite contains router dependency and middleware tests plus live `yt-dlp` ava
 - Authorization is split between administrator-ID checks and per-chat Prisma grants.
 - Middleware and router infrastructure are custom rather than built on a web framework.
 - Request-scoped dependency resolution is unfinished.
-- `errorRate$` has no cleanup policy for old users or unbounded state growth.
 - Several downloader and envelope code paths need environment and message-shape assumptions to be valid.
