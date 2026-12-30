@@ -119,7 +119,7 @@ test('error handler is invoked when middleware throws and receives correct conte
     { secure: true }
   )
 
-  await expect(router.dispatch('v1.test', envelope)).resolves.toBeUndefined()
+  expect(await router.dispatch('v1.test', envelope)).toMatchObject({ success: false, error: { message: 'boom' } })
 
   // --- assertions ---
   expect(seen.error).toBeInstanceOf(Error)

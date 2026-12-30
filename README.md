@@ -76,4 +76,8 @@ Downloaded videos older than a day are deleted when sprentor starts, and every 6
 
 ## Restarting from afar
 
-On GitHub, open Actions > Restart Sprentor > Run workflow. It restarts the container and checks that it stays up. It does not pick up new code or changes to `.env.docker`: for those, run the Deploy Sprentor workflow.
+On GitHub, open Actions > Restart Sprentor > Run workflow. It restarts the container and checks that it stays up. It also gets the newest yt-dlp, which helps when downloads stop working. It does not pick up new code or changes to `.env.docker`: for those, run the Deploy Sprentor workflow.
+
+## Tests before a deploy
+
+A push to `main` runs the typecheck and the tests first, and only deploys when they pass. Pull requests run them too. The tests that download from YouTube are skipped there. They run where yt-dlp is installed.
