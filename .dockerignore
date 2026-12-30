@@ -1,0 +1,19 @@
+# Secrets and Telegram sessions: these must never end up in the image
+.env*
+*.session*
+**/*.session*
+
+# Databases and downloads: mounted when the container runs
+**/*.db*
+data
+downloads
+prisma/data
+
+# Made again during the build
+node_modules
+lib/generated
+
+.git
+.github
+.DS_Store
+**/.DS_Store

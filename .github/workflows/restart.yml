@@ -1,0 +1,32 @@
+name: Restart Sprentor
+
+# Only by hand: Actions tab > Restart Sprentor > Run workflow. The GitHub mobile app can do it too.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: restart-sprentor
+
+jobs:
+  restart:
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 5
+
+    steps:
+      - name: Restart the container
+        run: docker restart sprentor
+
+      # Docker starts a crashed app again and again, so look whether it is still the same run after a while.
+      - name: Check that it stays up
+        run: |
+          before=$(docker inspect -f '{{.State.StartedAt}}' sprentor)
+          sleep 20
+          after=$(docker inspect -f '{{.State.StartedAt}}' sprentor)
+          status=$(docker inspect -f '{{.State.Status}}' sprentor)
+          if [ "$status" != running ] || [ "$before" != "$after" ]; then
+            echo "::error::Sprentor does not stay up (status: $status). Run 'docker logs sprentor' on the server to see why."
+            exit 1
+          fi
+          echo "Sprentor is running since $after"
