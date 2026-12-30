@@ -9,6 +9,8 @@ type DownloadOptions = {
   withExtension?: boolean
 }
 
+/** YouTube needs one. yt-dlp looks for Deno by itself, and prefers it. Bun is for machines without Deno. */
+const JS_RUNTIMES = ['--js-runtimes', 'bun']
 /** Commands run one at a time, so a stuck download must not hold up the others. */
 const TIMEOUT = 10 * 60 * 1000
 /** The most that Telegram takes from an account without Premium. */
@@ -67,7 +69,7 @@ export async function downloadMediaObject(url: string, options: DownloadOptions,
   const format = type === 'audio' ? 'worstaudio[ext=m4a]/worstaudio' : 'bv*[ext=mp4]+ba/bestvideo+bestaudio/best'
 
   await runYtDlp(
-    ['--quiet', '--js-runtimes', 'node', '--max-filesize', MAX_SIZE, '-f', format, '--merge-output-format', 'mp4', '-o', outTemplate, '--', url],
+    ['--quiet', ...JS_RUNTIMES, '--max-filesize', MAX_SIZE, '-f', format, '--merge-output-format', 'mp4', '-o', outTemplate, '--', url],
     timeout
   )
 
@@ -149,7 +151,7 @@ export async function downloadMedia(url: string, outPath: string, type: 'audio' 
   const format = type === 'audio' ? 'worstaudio[ext=m4a]/worstaudio' : 'bv*[height<=144]+ba/bestvideo+bestaudio/best'
   // const format = type === 'audio' ? 'worstaudio' : 'worst[height<=144]'
 
-  await runYtDlp(['--quiet', '--js-runtimes', 'node', '-f', format, '-o', outPath, '--', url], TIMEOUT)
+  await runYtDlp(['--quiet', ...JS_RUNTIMES, '-f', format, '-o', outPath, '--', url], TIMEOUT)
 
   const basePattern = outPath.substring(outPath.lastIndexOf('/') + 1).replace('%(ext)s', '')
   const files = readdirSync(dir)

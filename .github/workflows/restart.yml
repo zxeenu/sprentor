@@ -22,7 +22,7 @@ jobs:
       - name: Check that it stays up
         run: |
           before=$(docker inspect -f '{{.State.StartedAt}}' sprentor)
-          sleep 20
+          sleep 45 # it updates yt-dlp and the database before the bot starts
           after=$(docker inspect -f '{{.State.StartedAt}}' sprentor)
           status=$(docker inspect -f '{{.State.Status}}' sprentor)
           if [ "$status" != running ] || [ "$before" != "$after" ]; then

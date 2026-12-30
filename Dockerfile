@@ -15,6 +15,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/*
 
+# yt-dlp runs YouTube's JavaScript with this. It doesn't support every version of Bun.
+COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
+
 # Install JS deps first for better layer caching
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
@@ -27,4 +30,5 @@ ENV DATABASE_URL="file:./prisma/data/dev.db"
 RUN bunx prisma migrate deploy
 RUN bunx prisma generate
 
-CMD bunx prisma migrate deploy && bun run index.ts
+# Video sites change often, so get the newest yt-dlp at every start. Without internet, the one in the image is used.
+CMD (timeout 60 yt-dlp -U || echo "Could not update yt-dlp"); bunx prisma migrate deploy && bun run index.ts
