@@ -97,8 +97,12 @@ export class DownloadVideoAction implements TelegramAction {
 
     console.log(file)
 
+    const { username, id } = envelope.msg.sender
+    // Never start this with a dot: sprentor sees its own messages too.
+    const caption = `🤖 ${username ? `@${username}` : id} asked for this`
+
     const { error } = await tryCatch(
-      this.tg.sendMedia(envelope.msg.chat.id, InputMedia.video(`file://${file}`, { supportsStreaming: true, caption: 'Here you go' }), {
+      this.tg.sendMedia(envelope.msg.chat.id, InputMedia.video(`file://${file}`, { supportsStreaming: true, caption }), {
         // replyTo: downloadLink.msgId,
         // mustReply: false
       })

@@ -32,15 +32,18 @@ function ytDlp(script: string) {
 }
 const runs = () => (existsSync(join(dir, 'runs')) ? readFileSync(join(dir, 'runs'), 'utf8').trim().split('\n').length : 0)
 
-async function dlv(upload: () => Promise<void> = async () => {}) {
+async function dlv(upload: () => Promise<void> = async () => {}, username: string | null = 'ann') {
   const reactions: string[] = []
   const sent: string[] = []
+  const captions: string[] = []
   const tg: any = {
     sendReaction: async (r: any) => reactions.push(r.emoji),
-    sendMedia: async (_: number, media: any) => (sent.push(media.file), upload())
+    sendMedia: async (_: number, media: any) => (sent.push(media.file), captions.push(media.caption), upload())
   }
-  await new DownloadVideoAction(tg, {} as any).handle({ msg: { id: 1, text: `.dlv ${LINK}`, chat: { id: -5 }, getReplyTo: async () => null } } as any)
-  return { reactions, sent }
+  await new DownloadVideoAction(tg, {} as any).handle({
+    msg: { id: 1, text: `.dlv ${LINK}`, chat: { id: -5 }, sender: { id: 9, username }, getReplyTo: async () => null }
+  } as any)
+  return { reactions, sent, captions }
 }
 
 test('a half download from before is not sent, but finished', async () => {
@@ -50,10 +53,16 @@ test('a half download from before is not sent, but finished', async () => {
   ytDlp(`: > "${folder}/${HASH}.mp4"`)
 
   const video = `file://${folder}/${HASH}.mp4`
-  expect(await dlv()).toEqual({ reactions: ['👀', '👍'], sent: [video] })
+  expect(await dlv()).toMatchObject({ reactions: ['👀', '👍'], sent: [video] })
   // The second time it's already there.
   expect((await dlv()).sent).toEqual([video])
   expect(runs()).toBe(1)
+})
+
+test('the caption says who asked, by ID without a username', async () => {
+  ytDlp(`: > "${folder}/${HASH}.mp4"`)
+  expect((await dlv()).captions).toEqual(['🤖 @ann asked for this'])
+  expect((await dlv(undefined, null)).captions).toEqual(['🤖 9 asked for this'])
 })
 
 test('a failed upload gets a 👎', async () => {
@@ -66,7 +75,7 @@ test('a failed upload gets a 👎', async () => {
 
 test('a failed download is tried 3 times, and leaves nothing behind', async () => {
   ytDlp(`: > "${folder}/${HASH}.mp4.part"; exit 1`)
-  expect(await dlv()).toEqual({ reactions: ['👀', '👎'], sent: [] })
+  expect(await dlv()).toMatchObject({ reactions: ['👀', '👎'], sent: [] })
   expect(runs()).toBe(3)
   expect(existsSync(folder)).toBe(false)
 })
