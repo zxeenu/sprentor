@@ -6,6 +6,7 @@ import { tryCatch } from '../lib/try_catch'
 import type { TelegramAction } from '../lib/types'
 import type { AuthService } from '../services/auth.service'
 import type { GrantService } from '../services/grant.service'
+import type { StoryLimitService } from '../services/story_limit.service'
 
 // Never start these with a dot: sprentor sees its own messages too.
 const REPLIES: Partial<Record<Outcome, string>> = {
@@ -22,7 +23,8 @@ export class StoryAction implements TelegramAction {
   constructor(
     private readonly tg: TelegramClient,
     private readonly auth: AuthService,
-    private readonly grants: GrantService
+    private readonly grants: GrantService,
+    private readonly limits: StoryLimitService
   ) {}
 
   async authorize(envelope: Envelope) {
@@ -51,7 +53,9 @@ export class StoryAction implements TelegramAction {
           fromName: msg.sender.displayName,
           text
         },
-        await this.auth.isAuthenticated(envelope)
+        await this.auth.isAuthenticated(envelope),
+        Date.now(),
+        await this.limits.lastReset(msg.chat.id, msg.sender.id)
       )
     )
     if (error) {

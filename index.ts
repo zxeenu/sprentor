@@ -10,6 +10,7 @@ import { ImageBBGetAction } from './actions/img_bb_get.action'
 import { ImgBBStoreAction } from './actions/img_bb_store.action'
 import { RevokeAction } from './actions/revoke.action'
 import { StoryAction } from './actions/story.action'
+import { StoryResetAction } from './actions/story_reset.action'
 import { SwitchAction } from './actions/switch.action'
 import { commandQueue } from './lib/command_queue'
 import { loadEnv } from './lib/env'
@@ -24,6 +25,7 @@ import { CommandSwitchService } from './services/command_switch.service'
 import { ConfigService } from './services/config.service'
 import { type DomainEvent, EventEmitter } from './services/event_emitter.service'
 import { GrantService } from './services/grant.service'
+import { StoryLimitService } from './services/story_limit.service'
 
 const settings = loadEnv()
 
@@ -39,7 +41,8 @@ const REGISTERED_ACTIONS = [
   { cls: ImgBBStoreAction, deps: [TelegramClient, GrantService] },
   { cls: ImageBBGetAction, deps: [TelegramClient, GrantService] },
   { cls: DownloadVideoAction, deps: [TelegramClient, GrantService] },
-  { cls: StoryAction, deps: [TelegramClient, AuthService, GrantService] },
+  { cls: StoryAction, deps: [TelegramClient, AuthService, GrantService, StoryLimitService] },
+  { cls: StoryResetAction, deps: [TelegramClient, AuthService, StoryLimitService] },
   { cls: HelpAction, deps: [TelegramClient, AuthService, GrantService, ConfigService, CommandSwitchService] },
   { cls: GrantAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] },
   { cls: GrantToGroupAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] },
@@ -86,6 +89,7 @@ router.registerDependency(ConfigService, 'singleton', () => config)
 router.registerDependency(PrismaClient, 'singleton', () => prisma)
 const switches = new CommandSwitchService(prisma, router.resolveDependency(AuthService))
 router.registerDependency(CommandSwitchService, 'singleton', () => switches)
+router.registerDependency(StoryLimitService, 'singleton', () => new StoryLimitService(prisma))
 router.registerDependency(GrantService, 'singleton', () => new GrantService(prisma, router.resolveDependency(AuthService)))
 
 // request scope dep resolution is broken. fix later

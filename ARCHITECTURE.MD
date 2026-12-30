@@ -76,6 +76,7 @@ Actions implement `TelegramAction` with static route metadata and command aliase
 - `GrantAction` (`.grant`) gives a target user access to an action in a chat.
 - `GrantToGroupAction` grants access across a group context.
 - `RevokeAction` removes an existing chat access grant.
+- `StoryResetAction` (`.story-reset`) resets the story limits in a chat, for one person or for everyone.
 - `SwitchAction` (`.disable`, `.enable`) switches one command, or all of them, off or on for everyone but the admin.
 
 Actions receive resolved dependencies and operate on the shared `Envelope`. Each action may define `authorize(envelope)`; `registerControllers()` calls it before `handle(envelope)`. In between, it asks `CommandSwitchService` whether the command is switched off.
@@ -147,6 +148,8 @@ Prisma uses SQLite through `@prisma/adapter-libsql`.
 `GrantService` looks for a non-deleted matching `chatAccessGrant` for the current chat, user, and action slug. All commands that can be granted use it. If no grant exists, the sender is allowed only if their ID is `ADMIN_USER_ID`.
 
 `DisabledCommand` has a row for each command that is switched off, by action slug. The slug `*` means all of them.
+
+`StoryLimitReset` has the time of the last reset of the story limits, by chat and user. The user `*` means everyone in the chat.
 
 The SQLite database is normally persisted at `prisma/data/dev.db`, as configured by `DATABASE_URL` and the Docker Compose DB volume.
 

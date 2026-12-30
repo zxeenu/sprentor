@@ -66,7 +66,9 @@ It works at once, also for commands that are still waiting their turn. One that 
 
 The studio makes the `events` table. Until it has, `.story` reacts 👎 and logs why.
 
-Set `STORY_EVENTS_URL` and `STORY_EVENTS_TOKEN` in `.env.docker`, then allow people with `.grant .story` or `.grant_to_group .story`. Each person gets 3 stories in 24 hours, and everyone together 10. The admin has no limit.
+Set `STORY_EVENTS_URL` and `STORY_EVENTS_TOKEN` in `.env.docker`, then allow people with `.grant .story` or `.grant_to_group .story`. Each person gets 3 stories in 24 hours, and everyone together 10, over all chats. The admin has no limit.
+
+The admin can reset the limits in a chat. `.story-reset` does it for everyone there, and as a reply only for that person. It also works as a reply to sprentor's "Try again tomorrow". Stories from before the reset no longer count for them in that chat. Other chats keep their limits.
 
 ## Settings to know about
 

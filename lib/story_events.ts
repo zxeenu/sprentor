@@ -24,11 +24,15 @@ export const LIMITS = { perPerson: 3, total: 10, length: 2000 }
 export type Outcome = 'added' | 'already' | 'person-limit' | 'total-limit'
 
 let client: Client | null = null
+let clientUrl = ''
 
 function connect() {
   const url = process.env.STORY_EVENTS_URL
   if (!url) throw new Error('STORY_EVENTS_URL is not set, so .story is off')
-  client ??= createClient({ url, authToken: process.env.STORY_EVENTS_TOKEN || undefined })
+  if (!client || clientUrl !== url) {
+    client = createClient({ url, authToken: process.env.STORY_EVENTS_TOKEN || undefined })
+    clientUrl = url
+  }
   return client
 }
 
@@ -41,7 +45,7 @@ function inTime<T>(work: Promise<T>): Promise<T> {
   return Promise.race([work, late]).finally(() => clearTimeout(timer))
 }
 
-async function add(request: StoryRequest, unlimited: boolean, now: number): Promise<Outcome> {
+async function add(request: StoryRequest, unlimited: boolean, now: number, since: number): Promise<Outcome> {
   const db = connect()
   const id = `telegram:${request.chatId}:${request.messageId}`
   const { rows } = await db.execute({
@@ -49,7 +53,7 @@ async function add(request: StoryRequest, unlimited: boolean, now: number): Prom
             coalesce(sum(json_extract(payload, '$.fromId') = ?), 0) as own,
             coalesce(sum(id = ?), 0) as same
           from events where type = 'story.requested' and at > ?`,
-    args: [request.fromId, id, now - DAY]
+    args: [request.fromId, id, Math.max(now - DAY, since)]
   })
   const counts = rows[0]!
   if (Number(counts.same)) return 'already'
@@ -63,7 +67,8 @@ async function add(request: StoryRequest, unlimited: boolean, now: number): Prom
   return rowsAffected ? 'added' : 'already'
 }
 
-export const requestStory = (request: StoryRequest, unlimited = false, now = Date.now()) => inTime(add(request, unlimited, now))
+/** Requests from before `since` don't count for the limits. */
+export const requestStory = (request: StoryRequest, unlimited = false, now = Date.now(), since = 0) => inTime(add(request, unlimited, now, since))
 
 /** What to turn into a story: the words after the command, then the message it replies to. */
 export function storyText(message: string, reply: string) {

@@ -34,3 +34,13 @@ model DisabledCommand {
   disabled_at         DateTime @default(now())
   disabled_by_user_id String
 }
+
+/// When the story limits were last reset in a chat, for one person or, with the user '*', for everyone.
+model StoryLimitReset {
+  chat_id          String
+  user_id          String
+  reset_at         DateTime
+  reset_by_user_id String
+
+  @@id([chat_id, user_id])
+}
