@@ -25,7 +25,7 @@ The application is an intentionally small, event-driven process in `index.ts`:
 2. Creates and configures the MTCute Telegram client.
 3. Builds a command-to-route map from action classes.
 4. Registers singleton dependencies in `createRouter()`.
-5. Registers action routes and middleware.
+5. Registers action routes.
 6. Converts incoming Telegram messages into `Envelope` objects.
 7. Dispatches commands through an RxJS `Subject<DomainEvent>`.
 8. Puts each command's success or failure back on the event bus.
@@ -47,7 +47,6 @@ tests/                   Bun test coverage for router and media download behavio
 Dockerfile               Bun, Python, ffmpeg, and yt-dlp runtime image
 Dockerfile               Container build and default startup command
 docker-compose.yml       Application service and persistent mount configuration
-docker-entrypoint.sh     Optional migration-plus-start entrypoint
 ```
 
 ## Core Modules
@@ -59,12 +58,12 @@ docker-entrypoint.sh     Optional migration-plus-start entrypoint
 - Initializes Prisma with `DATABASE_URL` and `PrismaLibSql`.
 - Initializes `TelegramClient` with `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, and `TELEGRAM_SESSION_PATH`.
 - Creates the router and domain event bus.
-- Registers `AuthService`, `EventEmitter`, `TelegramClient`, `ConfigService`, and `PrismaClient` as singletons.
+- Registers `AuthService`, `EventEmitter`, `TelegramClient`, `ConfigService`, `CommandSwitchService`, `GrantService`, and `PrismaClient` as singletons.
 - Registers six action routes: image storage, image lookup, video download, grant, grant to group, and revoke.
 - Builds `COMMAND_HANDLERS` from each action's static `command` array and `slug`.
 - Sends recognized dot-prefixed commands to `command.dispatch` events.
 
-The source currently includes TODO and commented middleware logic around authentication and request-scoped dependencies. Route-specific `authorize()` implementations are therefore the main active authorization boundary.
+No middleware is registered. The `authorize()` of each action is the authorization boundary.
 
 ### Action layer: `actions/`
 
@@ -144,7 +143,7 @@ Prisma uses SQLite through `@prisma/adapter-libsql`.
 - Soft-deletion fields
 - Update and audit remarks
 
-Authorization for downloads checks for a non-deleted matching `chatAccessGrant` for the current chat, user, and action slug. If no grant exists, the sender is allowed only if their ID is `ADMIN_USER_ID`.
+`GrantService` looks for a non-deleted matching `chatAccessGrant` for the current chat, user, and action slug. All commands that can be granted use it. If no grant exists, the sender is allowed only if their ID is `ADMIN_USER_ID`.
 
 `DisabledCommand` has a row for each command that is switched off, by action slug. The slug `*` means all of them.
 

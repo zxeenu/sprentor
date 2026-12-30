@@ -91,58 +91,6 @@ export async function downloadMediaObject(url: string, options: DownloadOptions,
   return fullPath
 }
 
-// export async function downloadMediaObject(url: string, options: DownloadOptions) {
-//   const { dir, filename, type = 'audio', withExtension = true } = options
-
-//   const ytDlpPath = (await $`which yt-dlp`).text().trim()
-
-//   mkdirSync(dir, { recursive: true })
-
-//   const outTemplate = join(dir, `${filename}.%(ext)s`)
-
-//   const format = type === 'audio' ? 'worstaudio[ext=m4a]/worstaudio' : 'bv*[height<=144]+ba/bestvideo+bestaudio/best'
-
-//   const result = await $`
-//     ${ytDlpPath} \
-//       --quiet \
-//       --js-runtimes node \
-//       -f ${format} \
-//       -o ${outTemplate} \
-//       ${url}
-//   `
-
-//   if (result.exitCode !== 0) {
-//     throw new Error(`yt-dlp failed: ${result.stderr}`)
-//   }
-
-//   const files = readdirSync(dir)
-//   const file = files.find((f) => f.startsWith(filename))
-
-//   if (!file) throw new Error('No file was downloaded by yt-dlp')
-
-//   const fullPath = join(dir, file)
-
-//   if (withExtension) {
-//     return fullPath
-//   }
-
-//   const finalFile = join(dir, file) // the merged file
-
-//   // remove all other files that start with filename but are not finalFile
-//   for (const f of readdirSync(dir)) {
-//     const path = join(dir, f)
-//     if (f.startsWith(filename) && path !== finalFile) {
-//       try {
-//         unlinkSync(path)
-//       } catch {} // remove temp file
-//     }
-//   }
-
-//   // const ext = extname(file)
-//   // return join(dir, file.slice(0, -ext.length))
-//   return join(dir, file)
-// }
-
 export async function downloadMedia(url: string, outPath: string, type: 'audio' | 'video' = 'audio') {
   const dir = outPath.substring(0, outPath.lastIndexOf('/'))
   mkdirSync(dir, { recursive: true }) // ensure directory exists

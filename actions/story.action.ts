@@ -1,12 +1,11 @@
 import type { TelegramClient } from '@mtcute/bun'
-import type { PrismaClient } from '../lib/generated/prisma/client'
-import { getTelegramMsgPolicyData } from '../lib/helpers'
 import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
 import { LIMITS, requestStory, storyText, type Outcome } from '../lib/story_events'
 import { tryCatch } from '../lib/try_catch'
 import type { TelegramAction } from '../lib/types'
 import type { AuthService } from '../services/auth.service'
+import type { GrantService } from '../services/grant.service'
 
 // Never start these with a dot: sprentor sees its own messages too.
 const REPLIES: Partial<Record<Outcome, string>> = {
@@ -23,29 +22,11 @@ export class StoryAction implements TelegramAction {
   constructor(
     private readonly tg: TelegramClient,
     private readonly auth: AuthService,
-    private readonly prisma: PrismaClient
+    private readonly grants: GrantService
   ) {}
 
   async authorize(envelope: Envelope) {
-    if (!envelope.msg) throw new Error('No msg found')
-
-    const payload = getTelegramMsgPolicyData(envelope.msg)
-    if (payload) {
-      const grant = await this.prisma.chatAccessGrant.findFirst({
-        where: {
-          granted_chat_id: String(payload.chatId),
-          granted_user_id: String(payload.userId),
-          action_slug: StoryAction.slug,
-          deleted_at: null
-        }
-      })
-
-      if (grant) {
-        return true
-      }
-    }
-
-    return await this.auth.isAuthenticated(envelope)
+    return await this.grants.mayUse(StoryAction.slug, envelope)
   }
 
   async handle(envelope: Envelope) {

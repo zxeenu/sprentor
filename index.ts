@@ -14,6 +14,7 @@ import { startVideoCleanup } from './lib/video_cleanup'
 import { AuthService } from './services/auth.service'
 import { CommandSwitchService } from './services/command_switch.service'
 import { ConfigService } from './services/config.service'
+import { GrantService } from './services/grant.service'
 import { EventEmitter, type CommandDispatch, type DomainEvent, type TelegramMessageReceived } from './services/event_emitter.service'
 import { GrantAction } from './actions/grant.action'
 import { RevokeAction } from './actions/revoke.action'
@@ -40,11 +41,11 @@ const TelegramMessageReceived = (env: Envelope): TelegramMessageReceived => ({
 const router = createRouter()
 
 const REGISTERED_ACTIONS = [
-  { cls: ImgBBStoreAction, deps: [TelegramClient, AuthService, PrismaClient] },
-  { cls: ImageBBGetAction, deps: [TelegramClient, AuthService, PrismaClient] },
-  { cls: DownloadVideoAction, deps: [TelegramClient, AuthService, PrismaClient] },
-  { cls: StoryAction, deps: [TelegramClient, AuthService, PrismaClient] },
-  { cls: HelpAction, deps: [TelegramClient, AuthService, PrismaClient, ConfigService, CommandSwitchService] },
+  { cls: ImgBBStoreAction, deps: [TelegramClient, GrantService] },
+  { cls: ImageBBGetAction, deps: [TelegramClient, GrantService] },
+  { cls: DownloadVideoAction, deps: [TelegramClient, GrantService] },
+  { cls: StoryAction, deps: [TelegramClient, AuthService, GrantService] },
+  { cls: HelpAction, deps: [TelegramClient, AuthService, GrantService, ConfigService, CommandSwitchService] },
   { cls: GrantAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] },
   { cls: GrantToGroupAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] },
   { cls: RevokeAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] },
@@ -90,6 +91,7 @@ router.registerDependency(ConfigService, 'singleton', () => config)
 router.registerDependency(PrismaClient, 'singleton', () => prisma)
 const switches = new CommandSwitchService(prisma, router.resolveDependency(AuthService))
 router.registerDependency(CommandSwitchService, 'singleton', () => switches)
+router.registerDependency(GrantService, 'singleton', () => new GrantService(prisma, router.resolveDependency(AuthService)))
 
 // request scope dep resolution is broken. fix later
 
@@ -97,26 +99,6 @@ router.registerDependency(CommandSwitchService, 'singleton', () => switches)
 // Route Reg
 // -----------------------------
 registerControllers(router, REGISTERED_ACTIONS, { switches, tg })
-
-// -----------------------------
-// Middleware
-// -----------------------------
-router.registerMiddleware('v1.auth', [AuthService], async ({ deps: [auth], envelope, next }) => {
-  // if (!auth.isAuthenticated(envelope)) {
-  //   throw new Error('Unauthorized')
-  // }
-
-  // if (!envelope.isAuthorized) {
-  //   throw new Error('Unauthorized')
-  // }
-
-  next()
-})
-
-router.registerMiddleware('v1.response', [AuthService], async ({ deps: [auth], envelope, next }) => {
-  // console.log('response-log', envelope)
-  next()
-})
 
 router.registerErrorHandler((obj) => {
   console.log('Something went wrong...', obj)

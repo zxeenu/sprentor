@@ -3,9 +3,7 @@ import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
 import { tryCatch } from '../lib/try_catch'
 import type { TelegramAction } from '../lib/types'
-import type { AuthService } from '../services/auth.service'
-import type { PrismaClient } from '../lib/generated/prisma/client'
-import { getTelegramMsgPolicyData } from '../lib/helpers'
+import type { GrantService } from '../services/grant.service'
 
 /** Commands run one at a time, so a stuck upload must not hold up the others. */
 const UPLOAD_TIMEOUT = 60_000
@@ -17,30 +15,11 @@ export class ImgBBStoreAction implements TelegramAction {
 
   constructor(
     private readonly tg: TelegramClient,
-    private readonly auth: AuthService,
-    private readonly prisma: PrismaClient
+    private readonly grants: GrantService
   ) {}
 
   async authorize(envelope: Envelope) {
-    if (!envelope.msg) throw new Error('No msg found')
-
-    const payload = getTelegramMsgPolicyData(envelope.msg)
-    if (payload) {
-      const grant = await this.prisma.chatAccessGrant.findFirst({
-        where: {
-          granted_chat_id: String(payload.chatId),
-          granted_user_id: String(payload.userId),
-          action_slug: ImgBBStoreAction.slug,
-          deleted_at: null
-        }
-      })
-
-      if (grant) {
-        return true
-      }
-    }
-
-    return await this.auth.isAuthenticated(envelope)
+    return await this.grants.mayUse(ImgBBStoreAction.slug, envelope)
   }
 
   async handle(envelope: Envelope) {
