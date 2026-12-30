@@ -1,5 +1,5 @@
 import { InputMedia, type TelegramClient } from '@mtcute/bun'
-import { getTelegramMsgPolicyData, hashString } from '../lib/helpers'
+import { hashString } from '../lib/helpers'
 import { DownloadTimeout, downloadMediaObject, finishedFile } from '../lib/downloader'
 import { parseLink } from '../lib/link'
 import { getPath } from '../lib/path'
@@ -8,9 +8,8 @@ import type { Envelope } from '../lib/router'
 import { rm, utimes } from 'fs/promises'
 import { join } from 'path'
 import type { TelegramAction } from '../lib/types'
-import type { AuthService } from '../services/auth.service'
+import type { GrantService } from '../services/grant.service'
 import { tryCatch } from '../lib/try_catch'
-import type { PrismaClient } from '../lib/generated/prisma/client'
 import { sleep } from 'bun'
 
 export class DownloadVideoAction implements TelegramAction {
@@ -20,30 +19,11 @@ export class DownloadVideoAction implements TelegramAction {
 
   constructor(
     private readonly tg: TelegramClient,
-    private readonly auth: AuthService,
-    private readonly prisma: PrismaClient
+    private readonly grants: GrantService
   ) {}
 
   async authorize(envelope: Envelope) {
-    if (!envelope.msg) throw new Error('No msg found')
-
-    const payload = getTelegramMsgPolicyData(envelope.msg)
-    if (payload) {
-      const grant = await this.prisma.chatAccessGrant.findFirst({
-        where: {
-          granted_chat_id: String(payload.chatId),
-          granted_user_id: String(payload.userId),
-          action_slug: DownloadVideoAction.slug,
-          deleted_at: null
-        }
-      })
-
-      if (grant) {
-        return true
-      }
-    }
-
-    return await this.auth.isAuthenticated(envelope)
+    return await this.grants.mayUse(DownloadVideoAction.slug, envelope)
   }
 
   async handle(envelope: Envelope) {

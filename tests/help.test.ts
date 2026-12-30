@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { HelpAction } from '../actions/help.action'
 import { ConfigService } from '../services/config.service'
+import { GrantService } from '../services/grant.service'
 
 const config = new ConfigService()
 config.setCommands([
@@ -14,7 +15,8 @@ async function ask(granted: string[], admin = false, disabled: string[] = []) {
   let sent = ''
   let where: any
   const prisma: any = { chatAccessGrant: { findMany: async (q: any) => ((where = q.where), granted.map((action_slug) => ({ action_slug }))) } }
-  const action = new HelpAction({ sendText: async (_: number, text: string) => (sent = text) } as any, { isAuthenticated: async () => admin } as any, prisma, config, { disabled: async () => new Set(disabled) } as any)
+  const auth: any = { isAuthenticated: async () => admin }
+  const action = new HelpAction({ sendText: async (_: number, text: string) => (sent = text) } as any, auth, new GrantService(prisma, auth), config, { disabled: async () => new Set(disabled) } as any)
   const envelope: any = { msg: { id: 1, chat: { id: -5 }, sender: { id: 9, username: 'ann' } } }
   const allowed = await action.authorize(envelope)
   if (allowed) await action.handle(envelope)

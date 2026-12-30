@@ -17,7 +17,7 @@ test('only http(s) links are accepted', () => {
 
 test('.dlv turns down an option, typed or in the reply', async () => {
   const sent: string[] = []
-  const action = new DownloadVideoAction({ sendReaction: async (r: any) => sent.push(r.emoji) } as any, {} as any, {} as any)
+  const action = new DownloadVideoAction({ sendReaction: async (r: any) => sent.push(r.emoji) } as any, {} as any)
   const env = (text: string, reply: string | null): any => ({ msg: { id: 1, text, chat: { id: -5 }, getReplyTo: async () => (reply ? { id: 2, text: reply } : null) } })
   await action.handle(env('.dlv --update-to=someone/repo@tag', null))
   await action.handle(env('.dlv', '--update-to=someone/repo@tag'))

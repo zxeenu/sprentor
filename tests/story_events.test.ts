@@ -5,6 +5,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { StoryAction } from '../actions/story.action'
 import { requestStory, STALE_AFTER, storyText, type StoryRequest } from '../lib/story_events'
+import { GrantService } from '../services/grant.service'
 
 const file = join(tmpdir(), `story-events-${process.pid}.db`)
 rmSync(file, { force: true })
@@ -46,13 +47,14 @@ test('requests are saved once, and limited per person and per day', async () => 
 test('.story needs a grant, reacts, and answers when a limit is reached', async () => {
   const sent: string[] = []
   const tg: any = { sendReaction: async (r: any) => sent.push(r.emoji), sendText: async (_: number, t: string) => sent.push(t) }
-  let grant: unknown = null
-  const action = new StoryAction(tg, { isAuthenticated: async () => false } as any, { chatAccessGrant: { findFirst: async () => grant } } as any)
+  let grants: unknown[] = []
+  const auth: any = { isAuthenticated: async () => false }
+  const action = new StoryAction(tg, auth, new GrantService({ chatAccessGrant: { findMany: async () => grants } } as any, auth))
   const env = (id: number, text: string, from = 99): any => ({
     msg: { id, text, chat: { id: -200, displayName: 'Group' }, sender: { id: from, displayName: 'Ann', username: null }, getReplyTo: async () => null }
   })
   expect(await action.authorize(env(1, '.story x'))).toBe(false)
-  grant = {}
+  grants = [{ action_slug: StoryAction.slug }]
   expect(await action.authorize(env(1, '.story x'))).toBe(true)
   await action.handle(env(1, '.story'))
   await createClient({ url: `file:${file}` }).execute('delete from events')

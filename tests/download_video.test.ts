@@ -39,7 +39,7 @@ async function dlv(upload: () => Promise<void> = async () => {}) {
     sendReaction: async (r: any) => reactions.push(r.emoji),
     sendMedia: async (_: number, media: any) => (sent.push(media.file), upload())
   }
-  await new DownloadVideoAction(tg, {} as any, {} as any).handle({ msg: { id: 1, text: `.dlv ${LINK}`, chat: { id: -5 }, getReplyTo: async () => null } } as any)
+  await new DownloadVideoAction(tg, {} as any).handle({ msg: { id: 1, text: `.dlv ${LINK}`, chat: { id: -5 }, getReplyTo: async () => null } } as any)
   return { reactions, sent }
 }
 

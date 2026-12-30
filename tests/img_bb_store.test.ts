@@ -36,7 +36,7 @@ async function steal(replyTo: any, album: any[] = []) {
     downloadAsBuffer: async (media: any) => new TextEncoder().encode(media.fileId),
     getMessageGroup: async () => album
   }
-  await new ImgBBStoreAction(tg, {} as any, {} as any).handle({ msg: { id: 1, chat: { id: -5 }, getReplyTo: async () => replyTo } } as any)
+  await new ImgBBStoreAction(tg, {} as any).handle({ msg: { id: 1, chat: { id: -5 }, getReplyTo: async () => replyTo } } as any)
   return reactions
 }
 
