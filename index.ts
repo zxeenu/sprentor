@@ -1,20 +1,20 @@
 import { TelegramClient } from '@mtcute/bun'
 import { Dispatcher } from '@mtcute/dispatcher'
-import { merge, Subject, timer } from 'rxjs'
-import { filter, map, mergeMap, scan, share, tap, withLatestFrom } from 'rxjs/operators'
+import { merge, Subject } from 'rxjs'
+import { filter, mergeMap, share, tap } from 'rxjs/operators'
 import { DownloadVideoAction } from './actions/download_video.action'
 import { ImageBBGetAction } from './actions/img_bb_get.action'
 import { ImgBBStoreAction } from './actions/img_bb_store.action'
 import { createEnvelope } from './lib/envelope'
 import { registerControllers } from './lib/register_controller'
 import { createRouter, type Envelope } from './lib/router'
-import { tryCatch } from './lib/try_catch'
+import { runCommand } from './lib/run_command'
 import type { SlugString } from './lib/types'
 import { startVideoCleanup } from './lib/video_cleanup'
 import { AuthService } from './services/auth.service'
 import { CommandSwitchService } from './services/command_switch.service'
 import { ConfigService } from './services/config.service'
-import { EventEmitter, type CommandDispatch, type CommandFailed, type CommandSucceeded, type DomainEvent, type TelegramMessageReceived } from './services/event_emitter.service'
+import { EventEmitter, type CommandDispatch, type DomainEvent, type TelegramMessageReceived } from './services/event_emitter.service'
 import { GrantAction } from './actions/grant.action'
 import { RevokeAction } from './actions/revoke.action'
 import { StoryAction } from './actions/story.action'
@@ -32,16 +32,6 @@ const prisma = new PrismaClient({ adapter })
 const TelegramMessageReceived = (env: Envelope): TelegramMessageReceived => ({
   type: 'telegram.message.received',
   payload: env
-})
-
-const CommandSucceeded = (env: Envelope): CommandSucceeded => ({
-  type: 'command.succeeded',
-  payload: env
-})
-
-const CommandFailed = (env: Envelope, error: unknown): CommandFailed => ({
-  type: 'command.failed',
-  payload: { env, error }
 })
 
 // -----------------------------
@@ -64,21 +54,8 @@ const REGISTERED_ACTIONS = [
 // -----------------------------
 // Telegram command to function handlers
 // -----------------------------
-const COMMAND_HANDLERS: Record<string, SlugString> = REGISTERED_ACTIONS.reduce((current, object) => {
-  const keys = object.cls.command
-
-  const handlerTempObj = keys.reduce((_current, _object) => {
-    return {
-      ..._current,
-      [_object]: object.cls.slug
-    }
-  }, {})
-
-  return {
-    ...current,
-    ...handlerTempObj
-  }
-}, {})
+// A Map, because a plain object also has keys like `constructor`.
+const COMMAND_HANDLERS = new Map<string, SlugString>(REGISTERED_ACTIONS.flatMap(({ cls }) => cls.command.map((name) => [name, cls.slug] as const)))
 console.log(COMMAND_HANDLERS)
 
 // Configs
@@ -146,18 +123,10 @@ router.registerErrorHandler((obj) => {
 })
 
 // -----------------------------
-// Business logic: mark failed messages
+// Run the commands
 // -----------------------------
-const runCommand = async (e: CommandDispatch) => {
-  const { data, error } = await tryCatch(router.dispatch(e.payload.route, e.payload.env))
-  // const result = await router.dispatch(e.payload.route, e.payload.env)
-  if (error) {
-    console.error(error)
-    return CommandFailed(e.payload.env, e.payload.env.errors)
-  }
-  return CommandSucceeded(e.payload.env)
-}
 const commands$ = eventBus$.pipe(filter((e): e is CommandDispatch => e.type === 'command.dispatch'))
+const run = (e: CommandDispatch) => runCommand(router, e)
 const isSwitch = (e: CommandDispatch) => e.payload.route === SwitchAction.slug
 
 // Commands run one at a time. The killswitch has a line of its own, so it doesn't wait for a slow download, and it
@@ -165,82 +134,16 @@ const isSwitch = (e: CommandDispatch) => e.payload.route === SwitchAction.slug
 const dispatch$ = merge(
   commands$.pipe(
     filter((e) => !isSwitch(e)),
-    mergeMap(runCommand, 1)
+    mergeMap(run, 1)
   ),
-  commands$.pipe(filter(isSwitch), mergeMap(runCommand, 1))
+  commands$.pipe(filter(isSwitch), mergeMap(run, 1))
 ).pipe(
-  tap((ev) => eventBus$.next(ev)), // push results back into the bus
-  share()
-)
-
-// -----------------------------
-// Compute per-user error rate
-// -----------------------------
-// TODO: Prevent unbounded memory growth. Add cleanup logic later
-const errorRate$ = eventBus$.pipe(
-  filter((e): e is CommandSucceeded | CommandFailed => e.type === 'command.succeeded' || e.type === 'command.failed'),
-  scan(
-    (acc, e) => {
-      const env = e.type === 'command.failed' ? e.payload.env : e.payload
-
-      const username = env.username ?? env.userId
-
-      if (!acc.users[username]) {
-        acc.users[username] = { total: 0, errors: 0 }
-      }
-
-      acc.users[username].total++
-      if (e.type === 'command.failed') {
-        acc.users[username].errors++
-      }
-
-      return acc
-    },
-    { users: {} as Record<string, { total: number; errors: number }> }
-  ),
-  map((acc) => {
-    const rates: Record<string, number> = {}
-    for (const [user, stats] of Object.entries(acc.users)) {
-      rates[user] = stats.total === 0 ? 0 : stats.errors / stats.total
-    }
-    return rates
+  tap((ev) => {
+    // The router has already logged why a command failed.
+    if (ev.type === 'command.succeeded') console.log('Processed:', ev.payload.messageText)
+    eventBus$.next(ev) // push results back into the bus
   }),
-  tap((rates) => console.log('Current per-user error rates:', rates)),
   share()
-)
-
-// -----------------------------
-// Adaptive throttle configuration
-// -----------------------------
-const CONFIG = {
-  dropThreshold: 0.4, // drop messages if user error rate exceeds
-  delays: [
-    { rate: 0.2, delay: 3000 },
-    { rate: 0.1, delay: 1000 },
-    { rate: 0, delay: 200 } // default
-  ]
-}
-
-// -----------------------------
-// Adaptive throttle per user
-// -----------------------------
-const adaptiveThrottled$ = eventBus$.pipe(
-  filter((e): e is CommandSucceeded => e.type === 'command.succeeded'),
-  withLatestFrom(errorRate$),
-  mergeMap(([e, rates]) => {
-    const env = e.payload
-    const userRate = rates[env.username] ?? 0
-
-    if (userRate > CONFIG.dropThreshold) {
-      console.warn(`Dropping message from ${env.username}`)
-      return []
-    }
-
-    const delayMs = CONFIG.delays.find((d) => userRate >= d.rate)?.delay ?? 200
-
-    return timer(delayMs).pipe(map(() => env))
-  }),
-  tap((env) => console.log('Processed:', env.messageText))
 )
 
 // -----------------------------
@@ -255,7 +158,7 @@ dp.onNewMessage((msg) => {
     env.msg = msg
 
     const cmd = env.messageText.split(/\s+/).at(0)
-    const route = COMMAND_HANDLERS[cmd as keyof typeof COMMAND_HANDLERS]
+    const route = COMMAND_HANDLERS.get(cmd ?? '')
 
     if (!route) {
       return
@@ -282,7 +185,6 @@ if (!process.env.ADMIN_USER_ID?.trim()) {
 // Subscribe to the final stream
 // -----------------------------
 dispatch$.subscribe()
-adaptiveThrottled$.subscribe()
 
 // -----------------------------
 // Clear old downloads

@@ -7,7 +7,7 @@ test('.revoke takes away what .grant gave, also from someone without a username'
   withDatabase(async (prisma) => {
     const sent: string[] = []
     const tg: any = { sendReaction: async (r: any) => sent.push(r.emoji) }
-    const config: any = { commandHandlers: { '.dlv': 'v1.dl' } }
+    const config: any = { commandHandlers: new Map([['.dlv', 'v1.dl']]) }
     const env = (text: string, username: string | null, id: number): any => ({
       msg: { id: 1, text, chat: { id: -5 }, sender: { id: 7123456789 }, getReplyTo: async () => ({ sender: { id, username } }) }
     })
