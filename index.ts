@@ -1,21 +1,20 @@
 import { TelegramClient } from '@mtcute/bun'
 import { Dispatcher } from '@mtcute/dispatcher'
-import { merge, Subject } from 'rxjs'
-import { filter, mergeMap, share, tap } from 'rxjs/operators'
+import { Subject } from 'rxjs'
 import { DownloadVideoAction } from './actions/download_video.action'
 import { ImageBBGetAction } from './actions/img_bb_get.action'
 import { ImgBBStoreAction } from './actions/img_bb_store.action'
+import { commandQueue } from './lib/command_queue'
 import { createEnvelope } from './lib/envelope'
 import { registerControllers } from './lib/register_controller'
-import { createRouter, type Envelope } from './lib/router'
-import { runCommand } from './lib/run_command'
+import { createRouter } from './lib/router'
 import type { SlugString } from './lib/types'
 import { startVideoCleanup } from './lib/video_cleanup'
 import { AuthService } from './services/auth.service'
 import { CommandSwitchService } from './services/command_switch.service'
 import { ConfigService } from './services/config.service'
 import { GrantService } from './services/grant.service'
-import { EventEmitter, type CommandDispatch, type DomainEvent, type TelegramMessageReceived } from './services/event_emitter.service'
+import { EventEmitter, type DomainEvent } from './services/event_emitter.service'
 import { GrantAction } from './actions/grant.action'
 import { RevokeAction } from './actions/revoke.action'
 import { StoryAction } from './actions/story.action'
@@ -29,11 +28,6 @@ const adapter = new PrismaLibSql({
   url: process.env.DATABASE_URL ?? ''
 })
 const prisma = new PrismaClient({ adapter })
-
-const TelegramMessageReceived = (env: Envelope): TelegramMessageReceived => ({
-  type: 'telegram.message.received',
-  payload: env
-})
 
 // -----------------------------
 // Biz logic setup
@@ -105,30 +99,6 @@ router.registerErrorHandler((obj) => {
 })
 
 // -----------------------------
-// Run the commands
-// -----------------------------
-const commands$ = eventBus$.pipe(filter((e): e is CommandDispatch => e.type === 'command.dispatch'))
-const run = (e: CommandDispatch) => runCommand(router, e)
-const isSwitch = (e: CommandDispatch) => e.payload.route === SwitchAction.slug
-
-// Commands run one at a time. The killswitch has a line of its own, so it doesn't wait for a slow download, and it
-// also stops the commands that are still waiting.
-const dispatch$ = merge(
-  commands$.pipe(
-    filter((e) => !isSwitch(e)),
-    mergeMap(run, 1)
-  ),
-  commands$.pipe(filter(isSwitch), mergeMap(run, 1))
-).pipe(
-  tap((ev) => {
-    // The router has already logged why a command failed.
-    if (ev.type === 'command.succeeded') console.log('Processed:', ev.payload.messageText)
-    eventBus$.next(ev) // push results back into the bus
-  }),
-  share()
-)
-
-// -----------------------------
 // Hook into Telegram messages
 // -----------------------------
 dp.onNewMessage((msg) => {
@@ -164,9 +134,9 @@ if (!process.env.ADMIN_USER_ID?.trim()) {
 }
 
 // -----------------------------
-// Subscribe to the final stream
+// Run the commands
 // -----------------------------
-dispatch$.subscribe()
+commandQueue(router, eventBus$).subscribe()
 
 // -----------------------------
 // Clear old downloads
