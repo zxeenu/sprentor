@@ -183,7 +183,7 @@ The deployment workflow is in `.github/workflows/deploy.yml`; verify its content
 
 ## Configuration
 
-Required or application-dependent environment variables include:
+`lib/env.ts` checks the environment variables before anything else starts, and says which ones are required. They are:
 
 - `TELEGRAM_API_ID`
 - `TELEGRAM_API_HASH`
@@ -192,6 +192,8 @@ Required or application-dependent environment variables include:
 - `DATABASE_URL`
 - `DOWNLOADS_PATH`
 - `IMGBB_API_KEY`
+- `STORY_EVENTS_URL`
+- `STORY_EVENTS_TOKEN`
 
 Host Compose variables in `.env.example` are:
 

@@ -70,6 +70,8 @@ Set `STORY_EVENTS_URL` and `STORY_EVENTS_TOKEN` in `.env.docker`, then allow peo
 
 ## Settings to know about
 
+Sprentor checks its settings before it starts. If one is missing or wrong, it stops, and the log names each of them. `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `DATABASE_URL` and `DOWNLOADS_PATH` are required. The others can be left empty: without `IMGBB_API_KEY` or `STORY_EVENTS_URL`, only `.imgbb` or `.story` fails.
+
 `ADMIN_USER_ID` in `.env.docker` is your numeric Telegram ID. The admin is known by that and not by username, and without it nobody is the admin. If it's missing, the log shows the ID of the account that sprentor is signed in to.
 
 Downloaded videos older than a day are deleted when sprentor starts, and every 6 hours after that.
