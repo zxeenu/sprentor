@@ -1,6 +1,7 @@
 import type { TelegramClient } from '@mtcute/bun'
 import type { PrismaClient } from '../lib/generated/prisma/client'
 import { getTelegramMsgPolicyData } from '../lib/helpers'
+import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
 import { LIMITS, requestStory, storyText, type Outcome } from '../lib/story_events'
 import { tryCatch } from '../lib/try_catch'
@@ -50,12 +51,12 @@ export class StoryAction implements TelegramAction {
   async handle(envelope: Envelope) {
     const msg = envelope.msg
     if (!msg) throw new Error('No msg found')
-    const react = (emoji: string) => tryCatch(this.tg.sendReaction({ message: msg.id, chatId: msg.chat.id, emoji }))
+    const show = (emoji: string) => react(this.tg, msg, emoji)
 
     const replyTo = await msg.getReplyTo()
     const text = storyText(msg.text ?? '', replyTo?.text ?? '')
     if (!text) {
-      await react('👎')
+      await show('👎')
       return
     }
 
@@ -73,7 +74,7 @@ export class StoryAction implements TelegramAction {
       )
     )
     if (error) {
-      await react('👎')
+      await show('👎')
       throw error
     }
 
@@ -82,6 +83,6 @@ export class StoryAction implements TelegramAction {
       await tryCatch(this.tg.sendText(msg.chat.id, reply, { replyTo: msg.id }))
       return
     }
-    await react('👀')
+    await show('👀')
   }
 }

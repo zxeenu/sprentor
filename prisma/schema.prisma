@@ -22,7 +22,15 @@ model ChatAccessGrant {
   action_by_user_id  String
   action_at          DateTime
   deleted_at         DateTime?
-  deleted_by_user_id DateTime?
+  deleted_by_user_id String?
   updated_at         DateTime  @updatedAt
   remarks            String?
+}
+
+
+/// Commands that are switched off for everyone but the admin, in every chat. The slug '*' means all of them.
+model DisabledCommand {
+  action_slug         String   @id
+  disabled_at         DateTime @default(now())
+  disabled_by_user_id String
 }

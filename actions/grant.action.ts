@@ -1,5 +1,6 @@
 import type { TelegramClient } from '@mtcute/bun'
 import type { PrismaClient } from '../lib/generated/prisma/client'
+import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
 import type { TelegramAction } from '../lib/types'
 import type { AuthService } from '../services/auth.service'
@@ -35,18 +36,18 @@ export class GrantAction implements TelegramAction {
     const actionCommandSeg = envelope.msg.text.split(' ')
     const actionCommandSlug = actionCommandSeg.at(1)
     if (!actionCommandSlug) {
-      this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👎' })
+      await react(this.tg, envelope.msg, '👎')
       return
     }
 
     if (!userId) {
-      this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👎' })
+      await react(this.tg, envelope.msg, '👎')
       return
     }
 
     const actionSlug = this.config.commandHandlers?.[actionCommandSlug]
     if (!actionSlug) {
-      this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👎' })
+      await react(this.tg, envelope.msg, '👎')
       return
     }
 
@@ -71,7 +72,7 @@ export class GrantAction implements TelegramAction {
         }
       })
     }
-    this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👍' })
+    await react(this.tg, envelope.msg, '👍')
     return
   }
 }

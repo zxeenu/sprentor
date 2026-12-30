@@ -1,9 +1,11 @@
 import { InputMedia, type TelegramClient } from '@mtcute/bun'
 import { getTelegramMsgPolicyData, hashString } from '../lib/helpers'
 import { downloadMediaObject } from '../lib/downloader'
+import { parseLink } from '../lib/link'
 import { getPath } from '../lib/path'
+import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
-import { readdir } from 'fs/promises'
+import { readdir, utimes } from 'fs/promises'
 import { join } from 'path'
 import type { TelegramAction } from '../lib/types'
 import type { AuthService } from '../services/auth.service'
@@ -52,21 +54,24 @@ export class DownloadVideoAction implements TelegramAction {
     const replyText = replyTo?.text ?? ''
 
     const downloadLink = (() => {
-      const textSeg = text.split(' ')
-      const replySeg = replyText.split(' ')
+      const textSeg = text.split(/\s+/)
+      const replySeg = replyText.trim().split(/\s+/)
       const linkSeg = textSeg.at(1)
-      if (linkSeg) return { link: linkSeg, msgId: envelope.msg.id }
-      const replyLinkSeg = replySeg.at(0)
-      if (replyLinkSeg) return { link: replyLinkSeg, msgId: replyTo?.id! }
+      if (linkSeg) {
+        const link = parseLink(linkSeg)
+        return link ? { link, msgId: envelope.msg.id } : null
+      }
+      const replyLink = parseLink(replySeg.at(0))
+      if (replyLink) return { link: replyLink, msgId: replyTo?.id! }
       return null
     })()
 
     if (!downloadLink) {
-      await tryCatch(this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👎' }))
+      await react(this.tg, envelope.msg, '👎')
       return
     }
 
-    await tryCatch(this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👀' }))
+    await react(this.tg, envelope.msg, '👀')
 
     const linkHash = hashString(downloadLink.link)
     const path = join(getPath().downloads, 'video', linkHash)
@@ -78,6 +83,7 @@ export class DownloadVideoAction implements TelegramAction {
       const fileName = files.at(0)
       if (fileName) {
         file = join(path, fileName) // take the first file
+        await tryCatch(utimes(path, new Date(), new Date())) // in use again, so the cleanup leaves it for another day
       }
     } catch {
       // folder does not exist; file remains null
@@ -110,7 +116,7 @@ export class DownloadVideoAction implements TelegramAction {
     }
 
     if (!file) {
-      await tryCatch(this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👎' }))
+      await react(this.tg, envelope.msg, '👎')
       return
     }
 
@@ -123,7 +129,7 @@ export class DownloadVideoAction implements TelegramAction {
       })
     )
 
-    this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👍' })
+    await react(this.tg, envelope.msg, '👍')
     return
   }
 }

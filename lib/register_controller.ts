@@ -1,3 +1,6 @@
+import type { TelegramClient } from '@mtcute/bun'
+import type { CommandSwitchService } from '../services/command_switch.service'
+import { react } from './react'
 import type { createRouter } from './router'
 import type { TelegramAction } from './types'
 
@@ -13,7 +16,9 @@ export type ControllerEntry = {
   deps: any[]
 }
 
-export function registerControllers(router: ReturnType<typeof createRouter>, controllers: ControllerEntry[]) {
+export type Killswitch = { switches: CommandSwitchService; tg: TelegramClient }
+
+export function registerControllers(router: ReturnType<typeof createRouter>, controllers: ControllerEntry[], { switches, tg }: Killswitch) {
   for (const { cls: ControllerClass, deps: depTokens } of controllers) {
     const resolvedDeps = depTokens.map((token) => router.resolveDependency(token))
 
@@ -27,6 +32,12 @@ export function registerControllers(router: ReturnType<typeof createRouter>, con
         if (!isAuthorized) {
           envelope.isAuthorized = false
           throw new Error('Unauthorized')
+        }
+
+        // After authorize, so that only people who could otherwise use the command get an answer.
+        if (await switches.isBlocked(ControllerClass.slug, envelope)) {
+          if (envelope.msg) await react(tg, envelope.msg, '👎')
+          return
         }
 
         await controller.handle(envelope)

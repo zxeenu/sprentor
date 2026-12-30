@@ -10,11 +10,11 @@ config.setCommands([
   { slug: 'v1.grant', names: ['.grant'], description: 'Grant', adminOnly: true }
 ])
 
-async function ask(granted: string[], admin = false) {
+async function ask(granted: string[], admin = false, disabled: string[] = []) {
   let sent = ''
   let where: any
   const prisma: any = { chatAccessGrant: { findMany: async (q: any) => ((where = q.where), granted.map((action_slug) => ({ action_slug }))) } }
-  const action = new HelpAction({ sendText: async (_: number, text: string) => (sent = text) } as any, { isAuthenticated: async () => admin } as any, prisma, config)
+  const action = new HelpAction({ sendText: async (_: number, text: string) => (sent = text) } as any, { isAuthenticated: async () => admin } as any, prisma, config, { disabled: async () => new Set(disabled) } as any)
   const envelope: any = { msg: { id: 1, chat: { id: -5 }, sender: { id: 9, username: 'ann' } } }
   const allowed = await action.authorize(envelope)
   if (allowed) await action.handle(envelope)
@@ -36,4 +36,10 @@ test('the admin sees everything', async () => {
   const { sent } = await ask([], true)
   expect(sent).toContain('.story: Story')
   expect(sent).toContain('Only for the admin:\n.grant: Grant')
+})
+
+test('.help says what is switched off', async () => {
+  const { sent } = await ask([HelpAction.slug, 'v1.dl'], false, ['v1.dl', 'v1.story'])
+  expect(sent).toBe('🤖 You can use these here:\n⛔ (switched off) .dlv: Download\n.help or .commands: Help')
+  expect((await ask([], true, ['*'])).sent).toStartWith('⛔ Everything is switched off for everyone but you.')
 })

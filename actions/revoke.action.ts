@@ -1,4 +1,5 @@
 import type { TelegramClient } from '@mtcute/bun'
+import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
 import type { TelegramAction } from '../lib/types'
 import type { AuthService } from '../services/auth.service'
@@ -27,7 +28,6 @@ export class RevokeAction implements TelegramAction {
     // console.log(envelope.msg)
     const chatId = envelope.msg.chat.id
     const replyTo = await envelope.msg.getReplyTo()
-    const userName = replyTo?.sender.username
     const userId = replyTo?.sender.id
 
     const senderId = envelope.msg.sender.id
@@ -35,23 +35,18 @@ export class RevokeAction implements TelegramAction {
     const actionCommandSeg = envelope.msg.text.split(' ')
     const actionCommandSlug = actionCommandSeg.at(1)
     if (!actionCommandSlug) {
-      this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👎' })
+      await react(this.tg, envelope.msg, '👎')
       return
     }
 
     if (!userId) {
-      this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👎' })
-      return
-    }
-
-    if (!userName) {
-      this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👎' })
+      await react(this.tg, envelope.msg, '👎')
       return
     }
 
     const actionSlug = this.config.commandHandlers?.[actionCommandSlug]
     if (!actionSlug) {
-      this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👎' })
+      await react(this.tg, envelope.msg, '👎')
       return
     }
 
@@ -68,7 +63,7 @@ export class RevokeAction implements TelegramAction {
       }
     })
 
-    this.tg.sendReaction({ message: envelope.msg.id, chatId: envelope.msg.chat.id, emoji: '👍' })
+    await react(this.tg, envelope.msg, '👍')
     return
   }
 }

@@ -27,7 +27,7 @@ export async function downloadMediaObject(url: string, options: DownloadOptions)
       -f ${format} \
       --merge-output-format mp4 \
       -o ${outTemplate} \
-      ${url}
+      -- ${url}
   `
 
   if (result.exitCode !== 0) {
@@ -124,7 +124,7 @@ export async function downloadMedia(url: string, outPath: string, type: 'audio' 
       --js-runtimes node \
       -f ${format} \
       -o ${outPath} \
-      ${url}
+      -- ${url}
   `
 
   if (result.exitCode !== 0) {
