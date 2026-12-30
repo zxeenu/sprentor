@@ -68,10 +68,7 @@ export async function downloadMediaObject(url: string, options: DownloadOptions,
 
   const format = type === 'audio' ? 'worstaudio[ext=m4a]/worstaudio' : 'bv*[ext=mp4]+ba/bestvideo+bestaudio/best'
 
-  await runYtDlp(
-    ['--quiet', ...JS_RUNTIMES, '--max-filesize', MAX_SIZE, '-f', format, '--merge-output-format', 'mp4', '-o', outTemplate, '--', url],
-    timeout
-  )
+  await runYtDlp(['--quiet', ...JS_RUNTIMES, '--max-filesize', MAX_SIZE, '-f', format, '--merge-output-format', 'mp4', '-o', outTemplate, '--', url], timeout)
 
   const fullPath = finishedFile(dir, filename)
   if (!fullPath) throw new Error(`yt-dlp downloaded nothing. The file may be larger than ${MAX_SIZE}`)

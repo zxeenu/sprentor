@@ -18,7 +18,7 @@ online(
     expect(info.size).toBeGreaterThan(0)
   },
   {
-    'timeout': 20000
+    timeout: 20000
   }
 )
 
@@ -30,6 +30,6 @@ online(
     expect(info.size).toBeGreaterThan(0)
   },
   {
-    'timeout': 20000
+    timeout: 20000
   }
 )

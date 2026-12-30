@@ -1,0 +1,25 @@
+#!/bin/sh
+# Formats what is about to be committed. `bun install` switches this hook on.
+# It works on the staged version of a file, so changes that aren't staged stay out of the commit.
+set -e
+
+new=$(mktemp)
+todo=$(git rev-parse --git-path formatted-files)
+rm -f "$todo"
+trap 'rm -f "$new"' EXIT
+
+git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.json' '*.yml' | while IFS= read -r file; do
+  git show ":$file" | bunx --bun biome format --stdin-file-path="$file" > "$new" || {
+    echo "Biome could not format $file, so nothing was committed." >&2
+    exit 1
+  }
+  git show ":$file" | cmp -s - "$new" && continue
+
+  staged_only=$(git diff --quiet -- "$file" && echo yes || echo no)
+  mode=$(git ls-files -s -- "$file" | cut -d' ' -f1)
+  git update-index --cacheinfo "$mode,$(git hash-object -w "$new"),$file"
+  if [ "$staged_only" = yes ]; then cat "$new" > "$file"; fi
+  # `git commit <file>` works on a copy of the index. post-commit brings the real one up to date.
+  case "$GIT_INDEX_FILE" in *next-index*) printf '%s\n' "$file" >> "$todo" ;; esac
+  echo "Formatted $file"
+done
