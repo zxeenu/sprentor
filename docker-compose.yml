@@ -9,6 +9,7 @@ services:
     container_name: sprentor
     logging: *default-logging
     build: .
+    init: true # passes on the signal to stop, and clears up after yt-dlp and ffmpeg
 
     env_file:
       - .env.docker

@@ -47,6 +47,7 @@ tests/                   Bun test coverage for router and media download behavio
 Dockerfile               Bun, Python, ffmpeg, and yt-dlp runtime image
 Dockerfile               Container build and default startup command
 docker-compose.yml       Application service and persistent mount configuration
+docker-entrypoint.sh     Container start: folder ownership, dropping root, yt-dlp update, migrations
 ```
 
 ## Core Modules
@@ -166,6 +167,8 @@ The Docker image is based on `oven/bun:1` and adds:
 - Bun dependencies
 
 The image builds Prisma migrations and generates the Prisma client during build, then runs migrations again on container startup before starting `bun run index.ts`.
+
+Sprentor runs as the user `bun` (ID 1000). `docker-entrypoint.sh` starts as root to give the mounted folders to that user, and then drops root for good.
 
 Docker Compose supplies:
 
