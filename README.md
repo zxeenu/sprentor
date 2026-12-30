@@ -73,3 +73,7 @@ Set `STORY_EVENTS_URL` and `STORY_EVENTS_TOKEN` in `.env.docker`, then allow peo
 `ADMIN_USER_ID` in `.env.docker` is your numeric Telegram ID. The admin is known by that and not by username, and without it nobody is the admin. If it's missing, the log shows the ID of the account that sprentor is signed in to.
 
 Downloaded videos older than a day are deleted when sprentor starts, and every 6 hours after that.
+
+## Restarting from afar
+
+On GitHub, open Actions > Restart Sprentor > Run workflow. It restarts the container and checks that it stays up. It does not pick up new code or changes to `.env.docker`: for those, run the Deploy Sprentor workflow.

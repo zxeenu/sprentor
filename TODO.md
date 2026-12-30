@@ -9,11 +9,9 @@ What is left from the project review of 2026-12-30.
 
 ## Bugs
 
-- [ ] **`.dlv` says 👍 when the upload failed.** `actions/download_video.action.ts` ignores the result of `sendMedia`.
-- [ ] **`.dlv` can send a broken video.** It takes the first file in the folder, which can be a `.part` file left by a failed download. Only accept finished files, and clear the folder after a failure.
 - [ ] **`.imgbb` says 👍 when imgbb refused the picture.** `actions/img_bb_store.action.ts` never checks the response. It also logs all of it, which may include the link to delete the picture.
 - [ ] **`.imgbb` says nothing when the reply has no picture**, or when it isn't a reply. It should show 👎.
-- [ ] **One stuck download holds up every other command**, except `.disable` and `.enable`. Give yt-dlp a timeout and a size limit in `lib/downloader.ts`.
+- [ ] **yt-dlp runs without JavaScript, so some YouTube formats may be missing.** `lib/downloader.ts` asks for `node`, but in the Docker image that is a stand-in made by Bun, which yt-dlp doesn't accept. Try `--js-runtimes bun`, or install Node or Deno in the image.
 - [ ] **Failed commands count as successes.** `router.dispatch` returns `{ success: false }` and doesn't throw, but `runCommand` in `index.ts` only looks for a thrown error, so error rates stay at 0.
 - [ ] **The adaptive throttle does nothing.** It runs after the command, so it can't hold one back. Remove it, or move it in front. Removing it also ends the per-user counts that grow forever.
 - [ ] **A message that starts with a word like `constructor` is taken for a command**, and logs an error. `COMMAND_HANDLERS` is a plain object, so use a `Map` or `Object.hasOwn`. The lookups in `.grant`, `.grant_to_group` and `.revoke` have the same problem.
@@ -21,7 +19,6 @@ What is left from the project review of 2026-12-30.
 
 ## Deployment
 
-- [ ] Add a `.dockerignore` with at least `.git`, `.env*`, `node_modules`, `downloads`, `data` and `*.session*`. `COPY . .` can put secrets in the image now.
 - [ ] Keep yt-dlp up to date. Docker caches the layer that downloads it, so a redeploy usually keeps the old version.
 - [ ] Run the typecheck and tests before deploying. A push to `main` deploys without either.
 - [ ] Don't run the container as root.

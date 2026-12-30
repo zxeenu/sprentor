@@ -1,11 +1,11 @@
 import { InputMedia, type TelegramClient } from '@mtcute/bun'
 import { getTelegramMsgPolicyData, hashString } from '../lib/helpers'
-import { downloadMediaObject } from '../lib/downloader'
+import { DownloadTimeout, downloadMediaObject, finishedFile } from '../lib/downloader'
 import { parseLink } from '../lib/link'
 import { getPath } from '../lib/path'
 import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
-import { readdir, utimes } from 'fs/promises'
+import { rm, utimes } from 'fs/promises'
 import { join } from 'path'
 import type { TelegramAction } from '../lib/types'
 import type { AuthService } from '../services/auth.service'
@@ -76,20 +76,13 @@ export class DownloadVideoAction implements TelegramAction {
     const linkHash = hashString(downloadLink.link)
     const path = join(getPath().downloads, 'video', linkHash)
 
-    // --- check if folder exists and has any file ---
-    let file: string | null = null
-    try {
-      const files = await readdir(path)
-      const fileName = files.at(0)
-      if (fileName) {
-        file = join(path, fileName) // take the first file
-        await tryCatch(utimes(path, new Date(), new Date())) // in use again, so the cleanup leaves it for another day
-      }
-    } catch {
-      // folder does not exist; file remains null
+    // --- use the video from last time, if there is one ---
+    let file = finishedFile(path, linkHash)
+    if (file) {
+      await tryCatch(utimes(path, new Date(), new Date())) // in use again, so the cleanup leaves it for another day
     }
 
-    // --- download if folder empty or doesn't exist ---
+    // --- otherwise download it ---
     if (!file) {
       const RETRY_LIMIT = 3
       for (let i = 1; i <= RETRY_LIMIT; i++) {
@@ -109,25 +102,33 @@ export class DownloadVideoAction implements TelegramAction {
           break
         }
 
-        console.warn(`Failed download ${i} | Link: ${downloadLink.link} | next attempt after 1 second`)
+        console.warn(`Failed download ${i} of ${RETRY_LIMIT} | Link: ${downloadLink.link}`)
         console.warn(result.error)
-        await sleep(1000)
+        if (result.error instanceof DownloadTimeout) break // others are waiting
+        if (i < RETRY_LIMIT) await sleep(1000)
       }
     }
 
     if (!file) {
+      await tryCatch(rm(path, { recursive: true, force: true })) // leave no half downloads behind
       await react(this.tg, envelope.msg, '👎')
       return
     }
 
     console.log(file)
 
-    await tryCatch(
+    const { error } = await tryCatch(
       this.tg.sendMedia(envelope.msg.chat.id, InputMedia.video(`file://${file}`, { supportsStreaming: true, caption: 'Here you go' }), {
         // replyTo: downloadLink.msgId,
         // mustReply: false
       })
     )
+
+    if (error) {
+      console.error(`Could not send ${file}:`, error)
+      await react(this.tg, envelope.msg, '👎')
+      return
+    }
 
     await react(this.tg, envelope.msg, '👍')
     return
