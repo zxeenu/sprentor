@@ -12,6 +12,7 @@ import { RevokeAction } from './actions/revoke.action'
 import { StoryAction } from './actions/story.action'
 import { SwitchAction } from './actions/switch.action'
 import { commandQueue } from './lib/command_queue'
+import { loadEnv } from './lib/env'
 import { createEnvelope } from './lib/envelope'
 import { PrismaClient } from './lib/generated/prisma/client'
 import { registerControllers } from './lib/register_controller'
@@ -24,9 +25,9 @@ import { ConfigService } from './services/config.service'
 import { type DomainEvent, EventEmitter } from './services/event_emitter.service'
 import { GrantService } from './services/grant.service'
 
-const adapter = new PrismaLibSql({
-  url: process.env.DATABASE_URL ?? ''
-})
+const settings = loadEnv()
+
+const adapter = new PrismaLibSql({ url: settings.DATABASE_URL })
 const prisma = new PrismaClient({ adapter })
 
 // -----------------------------
@@ -64,9 +65,9 @@ config.setCommands(
 // Telegram client
 // -----------------------------
 const tg = new TelegramClient({
-  apiId: process.env.TELEGRAM_API_ID! as any,
-  apiHash: process.env.TELEGRAM_API_HASH! as any,
-  storage: process.env.TELEGRAM_SESSION_PATH ?? './data/session/client.session'
+  apiId: settings.TELEGRAM_API_ID,
+  apiHash: settings.TELEGRAM_API_HASH,
+  storage: settings.TELEGRAM_SESSION_PATH
 })
 const dp = Dispatcher.for(tg)
 
@@ -129,7 +130,7 @@ dp.onNewMessage((msg) => {
 // Start Telegram client
 // -----------------------------
 const self = await tg.start()
-if (!process.env.ADMIN_USER_ID?.trim()) {
+if (!settings.ADMIN_USER_ID) {
   console.warn(`ADMIN_USER_ID is not set, so nobody is the admin. The account that sprentor is signed in to has the ID ${self.id}`)
 }
 
