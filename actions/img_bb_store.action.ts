@@ -1,13 +1,14 @@
-import { Photo, type TelegramClient } from '@mtcute/bun'
-import { mkdir } from 'fs/promises'
-import { join } from 'path'
-import { getPath } from '../lib/path'
+import type { Photo, TelegramClient } from '@mtcute/bun'
 import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
+import { tryCatch } from '../lib/try_catch'
 import type { TelegramAction } from '../lib/types'
 import type { AuthService } from '../services/auth.service'
 import type { PrismaClient } from '../lib/generated/prisma/client'
 import { getTelegramMsgPolicyData } from '../lib/helpers'
+
+/** Commands run one at a time, so a stuck upload must not hold up the others. */
+const UPLOAD_TIMEOUT = 60_000
 
 export class ImgBBStoreAction implements TelegramAction {
   public static readonly slug = 'v1.img_bb_store'
@@ -43,93 +44,50 @@ export class ImgBBStoreAction implements TelegramAction {
   }
 
   async handle(envelope: Envelope) {
-    if (!envelope.msg) throw new Error('No msg found')
+    const msg = envelope.msg
+    if (!msg) throw new Error('No msg found')
 
-    const replyTo = await envelope.msg.getReplyTo()
-    const groupId = replyTo?.groupedId
+    const replyTo = await msg.getReplyTo()
+    // An album is several messages, of which the reply names only one.
+    const messages = replyTo?.groupedId ? await this.tg.getMessageGroup({ chatId: replyTo.chat.id, message: replyTo.id }) : [replyTo]
+    const pictures = messages.map((message) => message?.media).filter((media): media is Photo => media?.type === 'photo')
 
-    if (groupId) {
-      await this.albumMediaHandle(envelope)
+    if (!pictures.length) {
+      await react(this.tg, msg, '👎')
       return
     }
-    await this.singleMediaHandle(envelope)
-  }
 
-  async downloadImage(media: Photo) {
-    const dir = join(getPath().downloads, 'photo')
-    await mkdir(dir, { recursive: true })
+    await react(this.tg, msg, '👀')
 
-    const fileId = media.fileId
-    const filePath = join(dir, fileId)
-    Bun.file(filePath).writer()
-    await this.tg.downloadToFile(filePath, media)
-
-    const form = new FormData()
-    form.append('image', Bun.file(filePath))
-    // expiration=600&
-    const res = await fetch(`https://api.imgbb.com/1/upload?key=${process.env.IMGBB_API_KEY}`, {
-      method: 'POST',
-      body: form
-    })
-
-    const data = await res.json()
-    console.log(data)
-  }
-
-  async albumMediaHandle(envelope: Envelope) {
-    if (!envelope.msg) throw new Error('No msg found')
-
-    const replyTo = await envelope.msg.getReplyTo()
-    const groupId = replyTo?.groupedId
-
-    if (!groupId) {
-      throw new Error('Group id could not be found')
-    }
-
-    const groupMsg = await this.tg.getMessageGroup({
-      'chatId': replyTo.chat.id,
-      'message': replyTo.id
-    })
-
-    await react(this.tg, envelope.msg, '👀')
-
-    let hasDownloaded = false
-    for (const msg of groupMsg) {
-      const media = msg.media
-
-      if (media?.type === 'photo') {
-        await this.downloadImage(media)
-        hasDownloaded = true
+    let failed = 0
+    for (const picture of pictures) {
+      const { error } = await tryCatch(this.upload(picture))
+      if (error) {
+        failed++
+        // Only the message: the rest of the error can hold the address, which has the API key in it.
+        console.error('Could not upload a picture to imgbb:', error.message)
       }
     }
 
-    if (hasDownloaded) {
-      await react(this.tg, envelope.msg, '👍')
-      return
-    }
-
-    await react(this.tg, envelope.msg, '👎')
+    await react(this.tg, msg, failed ? '👎' : '👍')
   }
 
-  async singleMediaHandle(envelope: Envelope) {
-    if (!envelope.msg) throw new Error('No msg found')
+  /** Goes through memory, so no file is left behind. */
+  private async upload(picture: Photo) {
+    const key = process.env.IMGBB_API_KEY
+    if (!key) throw new Error('IMGBB_API_KEY is not set')
 
-    const replyTo = await envelope.msg.getReplyTo()
-    const media = replyTo?.media
+    const data = await this.tg.downloadAsBuffer(picture)
+    const form = new FormData()
+    form.append('image', new Blob([data as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }), `${picture.fileId}.jpg`)
 
-    if (!media) {
-      return
-    }
-
-    await react(this.tg, envelope.msg, '👀')
-
-    if (media.type === 'photo') {
-      await this.downloadImage(media)
-      await react(this.tg, envelope.msg, '👍')
-      return
-    }
-
-    await react(this.tg, envelope.msg, '👎')
-    return
+    const res = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(key)}`, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(UPLOAD_TIMEOUT)
+    })
+    // Don't log all of it: it has the link that deletes the picture.
+    const body = (await res.json().catch(() => null)) as { success?: boolean; error?: { message?: string } } | null
+    if (!res.ok || !body?.success) throw new Error(`imgbb answered ${res.status}: ${body?.error?.message ?? 'no reason given'}`)
   }
 }

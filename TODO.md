@@ -9,12 +9,9 @@ What is left from the project review of 2026-12-30.
 
 ## Bugs
 
-- [ ] **`.imgbb` says 👍 when imgbb refused the picture.** `actions/img_bb_store.action.ts` never checks the response. It also logs all of it, which may include the link to delete the picture.
-- [ ] **`.imgbb` says nothing when the reply has no picture**, or when it isn't a reply. It should show 👎.
 - [ ] **Failed commands count as successes.** `router.dispatch` returns `{ success: false }` and doesn't throw, but `runCommand` in `index.ts` only looks for a thrown error, so error rates stay at 0.
 - [ ] **The adaptive throttle does nothing.** It runs after the command, so it can't hold one back. Remove it, or move it in front. Removing it also ends the per-user counts that grow forever.
 - [ ] **A message that starts with a word like `constructor` is taken for a command**, and logs an error. `COMMAND_HANDLERS` is a plain object, so use a `Map` or `Object.hasOwn`. The lookups in `.grant`, `.grant_to_group` and `.revoke` have the same problem.
-- [ ] **Downloaded pictures are never deleted.** The cleanup only covers videos.
 
 ## Deployment
 
