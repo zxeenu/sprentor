@@ -1,16 +1,10 @@
 import { InputMedia, type TelegramClient } from '@mtcute/bun'
-import { hashString } from '../lib/helpers'
-import { DownloadTimeout, downloadMediaObject, finishedFile } from '../lib/downloader'
-import { parseLink } from '../lib/link'
-import { getPath } from '../lib/path'
+import { askedBy, getMedia, requestedLink } from '../lib/media_request'
 import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
-import { rm, utimes } from 'fs/promises'
-import { join } from 'path'
+import { tryCatch } from '../lib/try_catch'
 import type { TelegramAction } from '../lib/types'
 import type { GrantService } from '../services/grant.service'
-import { tryCatch } from '../lib/try_catch'
-import { sleep } from 'bun'
 
 export class DownloadVideoAction implements TelegramAction {
   public static readonly slug = 'v1.download_stream_video'
@@ -27,94 +21,27 @@ export class DownloadVideoAction implements TelegramAction {
   }
 
   async handle(envelope: Envelope) {
-    if (!envelope.msg) throw new Error('No msg found')
+    const msg = envelope.msg
+    if (!msg) throw new Error('No msg found')
 
-    const text = envelope.msg.text ?? ''
-    const replyTo = await envelope.msg.getReplyTo()
-    const replyText = replyTo?.text ?? ''
-
-    const downloadLink = (() => {
-      const textSeg = text.split(/\s+/)
-      const replySeg = replyText.trim().split(/\s+/)
-      const linkSeg = textSeg.at(1)
-      if (linkSeg) {
-        const link = parseLink(linkSeg)
-        return link ? { link, msgId: envelope.msg.id } : null
-      }
-      const replyLink = parseLink(replySeg.at(0))
-      if (replyLink) return { link: replyLink, msgId: replyTo?.id! }
-      return null
-    })()
-
-    if (!downloadLink) {
-      await react(this.tg, envelope.msg, '👎')
+    const link = await requestedLink(msg)
+    if (!link) {
+      await react(this.tg, msg, '👎')
       return
     }
 
-    await react(this.tg, envelope.msg, '👀')
+    await react(this.tg, msg, '👀')
 
-    const linkHash = hashString(downloadLink.link)
-    const path = join(getPath().downloads, 'video', linkHash)
-
-    // --- use the video from last time, if there is one ---
-    let file = finishedFile(path, linkHash)
-    if (file) {
-      await tryCatch(utimes(path, new Date(), new Date())) // in use again, so the cleanup leaves it for another day
-    }
-
-    // --- otherwise download it ---
+    const file = await getMedia(link, 'video')
     if (!file) {
-      const RETRY_LIMIT = 3
-      for (let i = 1; i <= RETRY_LIMIT; i++) {
-        console.log(`Attempt download ${i} | Link: ${downloadLink.link}`)
-        const result = await tryCatch(
-          downloadMediaObject(downloadLink.link, {
-            dir: path,
-            filename: linkHash,
-            type: 'video',
-            withExtension: false
-          })
-        )
-
-        if (!result.error) {
-          file = result.data
-
-          break
-        }
-
-        console.warn(`Failed download ${i} of ${RETRY_LIMIT} | Link: ${downloadLink.link}`)
-        console.warn(result.error)
-        if (result.error instanceof DownloadTimeout) break // others are waiting
-        if (i < RETRY_LIMIT) await sleep(1000)
-      }
-    }
-
-    if (!file) {
-      await tryCatch(rm(path, { recursive: true, force: true })) // leave no half downloads behind
-      await react(this.tg, envelope.msg, '👎')
+      await react(this.tg, msg, '👎')
       return
     }
-
-    console.log(file)
-
-    const { username, id } = envelope.msg.sender
-    // Never start this with a dot: sprentor sees its own messages too.
-    const caption = `🤖 ${username ? `@${username}` : id} asked for this`
 
     const { error } = await tryCatch(
-      this.tg.sendMedia(envelope.msg.chat.id, InputMedia.video(`file://${file}`, { supportsStreaming: true, caption }), {
-        // replyTo: downloadLink.msgId,
-        // mustReply: false
-      })
+      this.tg.sendMedia(msg.chat.id, InputMedia.video(`file://${file}`, { supportsStreaming: true, caption: askedBy(msg.sender) }))
     )
-
-    if (error) {
-      console.error(`Could not send ${file}:`, error)
-      await react(this.tg, envelope.msg, '👎')
-      return
-    }
-
-    await react(this.tg, envelope.msg, '👍')
-    return
+    if (error) console.error(`Could not send ${file}:`, error)
+    await react(this.tg, msg, error ? '👎' : '👍')
   }
 }

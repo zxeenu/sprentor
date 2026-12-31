@@ -8,7 +8,7 @@ export const MAX_AGE = 24 * HOUR
 const INTERVAL = 6 * HOUR
 
 /**
- * Deletes downloaded videos older than a day. Each one has a folder named after the hash of its link, and nothing else
+ * Deletes downloaded videos and audio older than a day. Each one has a folder named after the hash of its link, and nothing else
  * is touched. The folder's date is used, because yt-dlp can give the file the date that the video was published.
  */
 export async function clearOldVideos(dir: string, now = Date.now()) {
@@ -35,12 +35,14 @@ export async function clearOldVideos(dir: string, now = Date.now()) {
   return cleared
 }
 
-/** Clears old videos now, and every 6 hours from here on. */
+/** Clears old downloads now, and every 6 hours from here on. */
 export function startVideoCleanup() {
   const run = async () => {
-    const { data, error } = await tryCatch((async () => clearOldVideos(join(getPath().downloads, 'video')))())
-    if (error) console.error('Video cleanup failed:', error)
-    else if (data) console.log(`Cleared ${data} old video(s)`)
+    for (const type of ['video', 'audio']) {
+      const { data, error } = await tryCatch((async () => clearOldVideos(join(getPath().downloads, type)))())
+      if (error) console.error(`Cleanup of ${type} failed:`, error)
+      else if (data) console.log(`Cleared ${data} old ${type} download(s)`)
+    }
   }
   void run()
   return setInterval(run, INTERVAL)

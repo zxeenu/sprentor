@@ -60,6 +60,14 @@ Only the admin can do this. It works in every chat, for everyone but the admin, 
 
 It works at once, also for commands that are still waiting their turn. One that is already running is not stopped. Whoever uses a command that's off gets a 👎, and `.help` shows what's off. Grants are kept.
 
+## Downloads
+
+`.dlv <link>` sends the video, and `.dla <link>` only the audio, as a track. Both also work as a reply to a message that starts with the link. From a playlist, `.dla` sends one track.
+
+## Quotes
+
+`.quote` as a reply saves that message, and on its own it shows a random one that was saved in that chat. Only text is saved, and it stays when the message is deleted. Quotes are kept in sprentor's database.
+
 ## Story requests
 
 `.story the time Dave got locked in the airlock`, or `.story` as a reply to a message, asks Story studio for a video. Sprentor saves the request in a shared Turso database, reacts 👀 and carries on. The studio does the rest when it's on. A request goes stale after 12 hours (`stale_at`), and is then neither made nor posted.
@@ -76,7 +84,7 @@ Sprentor checks its settings before it starts. If one is missing or wrong, it st
 
 `ADMIN_USER_ID` in `.env.docker` is your numeric Telegram ID. The admin is known by that and not by username, and without it nobody is the admin. If it's missing, the log shows the ID of the account that sprentor is signed in to.
 
-Downloaded videos older than a day are deleted when sprentor starts, and every 6 hours after that.
+Downloaded videos and audio older than a day are deleted when sprentor starts, and every 6 hours after that.
 
 ## Restarting from afar
 
