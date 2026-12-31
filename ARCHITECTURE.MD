@@ -77,6 +77,7 @@ Actions implement `TelegramAction` with static route metadata and command aliase
 - `GrantToGroupAction` grants access across a group context.
 - `RevokeAction` removes an existing chat access grant.
 - `StoryResetAction` (`.story-reset`) resets the story limits in a chat, for one person or for everyone.
+- `StorySetAction` (`.story-set`) passes a change of Story studio's settings on to the studio, for the admin only. `lib/story_updates.ts` posts the answer, and shows how story requests ended.
 - `SwitchAction` (`.disable`, `.enable`) switches one command, or all of them, off or on for everyone but the admin.
 
 Actions receive resolved dependencies and operate on the shared `Envelope`. Each action may define `authorize(envelope)`; `registerControllers()` calls it before `handle(envelope)`. In between, it asks `CommandSwitchService` whether the command is switched off.
