@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { TelegramClient } from '@mtcute/bun'
 import { SwitchAction } from '../actions/switch.action'
 import { createEnvelope } from '../lib/envelope'
-import { registerControllers } from '../lib/register_controller'
+import { registerControllers, Registry } from '../lib/register_controller'
 import { createRouter } from '../lib/router'
 import { AuthService } from '../services/auth.service'
 import { CommandSwitchService } from '../services/command_switch.service'
@@ -24,6 +24,9 @@ test('.disable and .enable, for one command and for all of them', () =>
     const fake = (slug: 'v1.dl' | 'v1.pic') =>
       class {
         static slug = slug
+        static command: string[] = []
+        static meta = { description: '' }
+        static inject = [] as const
         authorize = async (e: any) => e.userId !== STRANGER
         handle = async () => void ran.push(slug)
       }
@@ -39,15 +42,7 @@ test('.disable and .enable, for one command and for all of them', () =>
     router.registerSingleton(ConfigService, () => config)
     router.registerSingleton(CommandSwitchService, () => switches)
     router.registerSingleton(TelegramClient, () => tg)
-    registerControllers(
-      router,
-      [
-        { cls: fake('v1.dl'), deps: [] },
-        { cls: fake('v1.pic'), deps: [] },
-        { cls: SwitchAction, deps: [ConfigService, AuthService, CommandSwitchService, TelegramClient] }
-      ],
-      { switches, tg }
-    )
+    registerControllers(router, new Registry().action(fake('v1.dl')).action(fake('v1.pic')).action(SwitchAction).actions, { switches, tg })
 
     const send = async (slug: any, userId: number, text = '') => {
       ran.length = reactions.length = 0

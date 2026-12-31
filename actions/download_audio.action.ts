@@ -1,4 +1,4 @@
-import { InputMedia, type TelegramClient } from '@mtcute/bun'
+import { InputMedia, TelegramClient } from '@mtcute/bun'
 import { dirname } from 'path'
 import { audioInfo } from '../lib/downloader'
 import { askedBy, getMedia, requestedLink } from '../lib/media_request'
@@ -6,13 +6,14 @@ import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
 import { tryCatch } from '../lib/try_catch'
 import type { TelegramAction } from '../lib/types'
-import type { GrantService } from '../services/grant.service'
+import { GrantService } from '../services/grant.service'
 
 /** Like .dlv, but sends only the sound, as a track that Telegram can play. */
 export class DownloadAudioAction implements TelegramAction {
   public static readonly slug = 'v1.download_audio'
   public static readonly command = ['.dla']
   public static readonly meta = { description: 'Download only the audio from a link, or from the link you reply to' }
+  public static readonly inject = [TelegramClient, GrantService] as const
 
   constructor(
     private readonly tg: TelegramClient,

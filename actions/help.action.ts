@@ -1,16 +1,17 @@
-import type { TelegramClient } from '@mtcute/bun'
+import { TelegramClient } from '@mtcute/bun'
 import type { Envelope } from '../lib/router'
 import type { TelegramAction } from '../lib/types'
-import type { AuthService } from '../services/auth.service'
-import { ALL_COMMANDS, type CommandSwitchService } from '../services/command_switch.service'
-import type { CommandInfo, ConfigService } from '../services/config.service'
-import type { GrantService } from '../services/grant.service'
+import { AuthService } from '../services/auth.service'
+import { ALL_COMMANDS, CommandSwitchService } from '../services/command_switch.service'
+import { type CommandInfo, ConfigService } from '../services/config.service'
+import { GrantService } from '../services/grant.service'
 
 /** Lists the commands that whoever asks can use in this chat. */
 export class HelpAction implements TelegramAction {
   public static readonly slug = 'v1.list_commands'
   public static readonly command = ['.help', '.commands']
   public static readonly meta = { description: 'Show the commands you can use here' }
+  public static readonly inject = [TelegramClient, AuthService, GrantService, ConfigService, CommandSwitchService] as const
 
   constructor(
     private readonly tg: TelegramClient,

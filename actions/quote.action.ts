@@ -1,10 +1,10 @@
-import type { TelegramClient } from '@mtcute/bun'
+import { TelegramClient } from '@mtcute/bun'
 import { react } from '../lib/react'
 import { isReply } from '../lib/reply'
 import type { Envelope } from '../lib/router'
 import type { TelegramAction } from '../lib/types'
-import type { GrantService } from '../services/grant.service'
-import type { QuoteService } from '../services/quote.service'
+import { GrantService } from '../services/grant.service'
+import { QuoteService } from '../services/quote.service'
 
 /** Leaves room for the name and the date: Telegram takes 4096 characters. */
 const MAX_LENGTH = 3500
@@ -15,6 +15,7 @@ export class QuoteAction implements TelegramAction {
   public static readonly slug = 'v1.quote'
   public static readonly command = ['.quote']
   public static readonly meta = { description: 'Save the message you reply to, or show a random one that was saved here' }
+  public static readonly inject = [TelegramClient, GrantService, QuoteService] as const
 
   constructor(
     private readonly tg: TelegramClient,

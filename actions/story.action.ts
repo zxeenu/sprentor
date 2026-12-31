@@ -1,12 +1,12 @@
-import type { TelegramClient } from '@mtcute/bun'
+import { TelegramClient } from '@mtcute/bun'
 import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
 import { LIMITS, requestStory, storyText, type Outcome } from '../lib/story_events'
 import { tryCatch } from '../lib/try_catch'
 import type { TelegramAction } from '../lib/types'
-import type { AuthService } from '../services/auth.service'
-import type { GrantService } from '../services/grant.service'
-import type { StoryLimitService } from '../services/story_limit.service'
+import { AuthService } from '../services/auth.service'
+import { GrantService } from '../services/grant.service'
+import { StoryLimitService } from '../services/story_limit.service'
 
 // Never start these with a dot: sprentor sees its own messages too.
 const REPLIES: Partial<Record<Outcome, string>> = {
@@ -19,6 +19,7 @@ export class StoryAction implements TelegramAction {
   public static readonly slug = 'v1.request_story'
   public static readonly command = ['.story']
   public static readonly meta = { description: 'Turn an idea, or the message you reply to, into a story video' }
+  public static readonly inject = [TelegramClient, AuthService, GrantService, StoryLimitService] as const
 
   constructor(
     private readonly tg: TelegramClient,
