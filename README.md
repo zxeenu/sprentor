@@ -1,53 +1,40 @@
-# sprentor
+# Sprentor
 
-To install dependencies:
+A Telegram bot that runs on your own account. It watches for messages that start with a dot, such as `.dlv`, and only does what you, the admin, allowed each person to use.
 
-```bash
-bun install
-sudo curl -L https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp \
-  -o /usr/local/bin/yt-dlp
-sudo chmod +x /usr/local/bin/yt-dlp
+- **Downloads** videos and audio from a link.
+- **Story videos:** friends ask with `.story`, and [Story studio](https://github.com/zxeenu/story-studio) makes the video.
+- **Quotes** that a chat wants to remember.
+- **Uploads pictures** to imgbb.
 
-sudo apt install ffmpeg
-```
+## Commands
 
-To run:
+| Command | What it does |
+|---|---|
+| `.dlv <link>` | Sends the video |
+| `.dla <link>` | Sends only the audio |
+| `.story <idea>` | Asks for a story video |
+| `.quote` | Saves the message you reply to, or shows a random one from that chat |
+| `.imgbb`, `.steal`, `.yoink` | Uploads the picture you reply to, or the whole album |
+| `.imgbb-link` | Sends the link to the imgbb page |
+| `.help`, `.commands` | Lists what you can use in that chat |
 
-```bash
-bun run index.ts
-```
+Only for the admin:
 
-To test continuously:
+| Command | What it does |
+|---|---|
+| `.grant .dlv` | As a reply, lets that person use a command in this chat |
+| `.revoke .dlv` | As a reply, takes it away again |
+| `.grant_to_group .dlv` | Lets everyone who is in this chat now use it |
+| `.disable .dlv`, `.enable .dlv` | Switches a command off or on, in every chat |
+| `.story-reset` | Resets the story limits in this chat |
+| `.story-set` | Shows or changes the settings for story videos |
 
-```bash
-bun test --watch
-```
+Sprentor reacts 👀 when it has started, 👍 when it's done, and 👎 when it didn't work or isn't allowed right now. Someone who was never granted a command gets no answer at all.
 
-To run new code forever:
+## Who can use what
 
-```bash
-bun --watch index.ts
-```
-
-This project was created using `bun init` in bun v1.3.6. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
-
-To run a single test forever:
-
-```bash
-bun test --watch downloader.test.ts
-```
-
-Prisma
-
-```bash
-bunx --bun prisma migrate dev --name init
-bunx --bun prisma generate
-```
-
-Test Count
-3
-
-## Which commands can I use?
+The admin can use everything. Anyone else needs a grant for each command, in each chat.
 
 `.help` or `.commands` lists the commands that you can use in that chat. Like the others, it has to be granted first: `.grant .help` or `.grant_to_group .help`.
 
@@ -72,7 +59,7 @@ It works at once, also for commands that are still waiting their turn. One that 
 
 `.story the time Dave got locked in the airlock`, or `.story` as a reply to a message, asks Story studio for a video. Sprentor saves the request in a shared Turso database, reacts 👀 and carries on. The studio does the rest when it's on. A request goes stale after 12 hours (`stale_at`), and is then neither made nor posted.
 
-The studio makes the `events` table. Until it has, `.story` reacts 👎 and logs why.
+The studio makes the tables in that database. Until it has, `.story` reacts 👎 and logs why.
 
 Set `STORY_EVENTS_URL` and `STORY_EVENTS_TOKEN` in `.env.docker`, then allow people with `.grant .story` or `.grant_to_group .story`. Each person gets 3 stories in 24 hours, and everyone together 10, over all chats. The admin has no limit.
 
@@ -80,7 +67,18 @@ The admin can reset the limits in a chat. `.story-reset` does it for everyone th
 
 When a video has been posted, the 👀 on the request becomes 👍. If it didn't work out, or came too late, it becomes 👎. The studio writes this down in a second table, `updates`, which sprentor looks at every 10 seconds.
 
-`.story-set` changes the studio's settings for these videos. Only the admin can use it. On its own it shows them all, `.story-set length` shows what the length can be, and `.story-set length 1:30` changes it. `.story-set pause` and `.story-set resume` stop and start taking requests. The studio checks the change and sprentor posts its answer, usually within 20 seconds. If the studio is off, the change waits for up to an hour.
+### Changing the studio's settings
+
+Only the admin can do this:
+
+```
+.story-set               shows every setting
+.story-set length        shows what one can be
+.story-set length 1:30   changes it
+.story-set pause         stops taking requests, until .story-set resume
+```
+
+The studio checks the change, and sprentor posts its answer, usually within 20 seconds. If the studio is off, the change waits for up to an hour. The settings are explained in [the studio's README](https://github.com/zxeenu/story-studio#settings-for-requests).
 
 ## Settings to know about
 
@@ -89,6 +87,15 @@ Sprentor checks its settings before it starts. If one is missing or wrong, it st
 `ADMIN_USER_ID` in `.env.docker` is your numeric Telegram ID. The admin is known by that and not by username, and without it nobody is the admin. If it's missing, the log shows the ID of the account that sprentor is signed in to.
 
 Downloaded videos and audio older than a day are deleted when sprentor starts, and every 6 hours after that.
+
+## Running it with Docker
+
+1. Copy `.env.example` to `.env`, and set the three folders where the database, the downloads and the Telegram login are kept.
+2. Copy `.env.docker.example` to `.env.docker`, and fill it in.
+3. Run `sh setup.sh`, which makes the folders.
+4. Run `docker network create home-server-net`, if there is no such network yet.
+5. Run `docker compose run --rm app` once, and sign in to Telegram when it asks. Then stop it with Ctrl+C.
+6. Run `docker compose up -d --build`.
 
 ## Restarting from afar
 
@@ -101,3 +108,18 @@ A push to `main` runs the typecheck and the tests first, and only deploys when t
 ## Formatting
 
 Biome formats the staged files before every commit. `bun install` switches that on. To format everything by hand: `bun run format`.
+
+## Working on the code
+
+You need [Bun](https://bun.com), ffmpeg and [yt-dlp](https://github.com/yt-dlp/yt-dlp). Then:
+
+```bash
+bun install
+bunx --bun prisma migrate dev
+bunx --bun prisma generate
+bun --watch index.ts               # runs sprentor, and restarts it when the code changes
+bun test                           # all tests
+bun test --watch downloader.test.ts   # one file, again after every change
+```
+
+How it all fits together is in [`ARCHITECTURE.MD`](ARCHITECTURE.MD), and what's planned in [`TODO.md`](TODO.md).

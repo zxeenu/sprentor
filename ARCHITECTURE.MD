@@ -40,12 +40,11 @@ lib/                     Router, DI container, envelope, downloader, and shared 
 services/                Configuration, auth, and domain event infrastructure
 prisma/                  SQLite schema and migration history
 prisma/migrations/       Versioned Prisma migrations
-tests/                   Bun test coverage for router and media download behavior
+tests/                   Bun tests
 .github/workflows/       Deployment automation
 .env.example             Host-side Docker Compose volume settings
 .env.docker.example      Settings supplied inside the application container
 Dockerfile               Bun, Python, ffmpeg, and yt-dlp runtime image
-Dockerfile               Container build and default startup command
 docker-compose.yml       Application service and persistent mount configuration
 docker-entrypoint.sh     Container start: folder ownership, dropping root, yt-dlp update, migrations
 ```
@@ -59,8 +58,9 @@ docker-entrypoint.sh     Container start: folder ownership, dropping root, yt-dl
 - Initializes Prisma with `DATABASE_URL` and `PrismaLibSql`.
 - Initializes `TelegramClient` with `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, and `TELEGRAM_SESSION_PATH`.
 - Creates the router and domain event bus.
-- Registers `AuthService`, `EventEmitter`, `TelegramClient`, `ConfigService`, `CommandSwitchService`, `GrantService`, and `PrismaClient` as singletons.
-- Registers six action routes: image storage, image lookup, video download, grant, grant to group, and revoke.
+- Registers `AuthService`, `EventEmitter`, `TelegramClient`, `ConfigService`, `CommandSwitchService`, `GrantService`, `QuoteService`, `StoryLimitService`, and `PrismaClient` as singletons.
+- Registers the action routes, one for each class in `actions/`.
+- Starts the cleanup of old downloads and, when there is a story events database, the look for updates from Story studio.
 - Builds `COMMAND_HANDLERS` from each action's static `command` array and `slug`.
 - Sends recognized dot-prefixed commands to `command.dispatch` events.
 
@@ -71,8 +71,12 @@ No middleware is registered. The `authorize()` of each action is the authorizati
 Actions implement `TelegramAction` with static route metadata and command aliases:
 
 - `DownloadVideoAction` (`.dlv`) downloads and streams a video, using an existing downloaded file as a cache.
-- `ImgBBStoreAction` stores media through the ImageBB API.
-- `ImageBBGetAction` retrieves stored media metadata or content.
+- `DownloadAudioAction` (`.dla`) does the same for only the audio.
+- `ImgBBStoreAction` (`.imgbb`, `.steal`, `.yoink`) uploads pictures through the ImageBB API.
+- `ImageBBGetAction` (`.imgbb-link`) answers with the link to the imgbb page.
+- `QuoteAction` (`.quote`) saves a message, or shows a random one that was saved in the chat.
+- `HelpAction` (`.help`, `.commands`) lists what the sender can use in the chat.
+- `StoryAction` (`.story`) writes a request down for Story studio, in the story events database.
 - `GrantAction` (`.grant`) gives a target user access to an action in a chat.
 - `GrantToGroupAction` grants access across a group context.
 - `RevokeAction` removes an existing chat access grant.
@@ -135,7 +139,7 @@ The domain event union contains:
 
 ## Data Model and Persistence
 
-Prisma uses SQLite through `@prisma/adapter-libsql`.
+Prisma uses SQLite through `@prisma/adapter-libsql`. The story events database is separate: it's shared with Story studio, which makes its tables, and `lib/story_events.ts` and `lib/story_updates.ts` use it with plain SQL.
 
 `ChatAccessGrant` stores:
 
@@ -183,7 +187,7 @@ Docker Compose supplies:
 - An external `home-server-net` Docker network
 - A 1 CPU and 1 GB memory limit
 
-The deployment workflow is in `.github/workflows/deploy.yml`; verify its contents and repository secrets before relying on an automated deployment.
+A push to `main` runs the tests and then the deploy script on the server: see `.github/workflows/deploy.yml`.
 
 ## Configuration
 
