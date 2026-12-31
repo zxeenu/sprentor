@@ -18,7 +18,7 @@ const REPLIES: Partial<Record<Outcome, string>> = {
 export class StoryAction implements TelegramAction {
   public static readonly slug = 'v1.request_story'
   public static readonly command = ['.story']
-  public static readonly meta = { description: 'Turn an idea, or the message you reply to, into a story video' }
+  public static readonly meta = { description: 'Turn an idea, or the message you reply to, into a story video. On its own, it makes something up' }
   public static readonly inject = [TelegramClient, AuthService, GrantService, StoryLimitService] as const
 
   constructor(
@@ -39,7 +39,8 @@ export class StoryAction implements TelegramAction {
 
     const replyTo = await msg.getReplyTo()
     const text = storyText(msg.text ?? '', replyTo?.text ?? '')
-    if (!text) {
+    // On its own, the studio comes up with an idea. As a reply to a picture, that would only surprise people.
+    if (!text && replyTo) {
       await show('👎')
       return
     }

@@ -54,16 +54,20 @@ test('.story needs a grant, reacts, and answers when a limit is reached', async 
   const action = new StoryAction(tg, auth, new GrantService({ chatAccessGrant: { findMany: async () => grants } } as any, auth), {
     lastReset: async () => 0
   } as any)
-  const env = (id: number, text: string, from = 99): any => ({
-    msg: { id, text, chat: { id: -200, displayName: 'Group' }, sender: { id: from, displayName: 'Ann', username: null }, getReplyTo: async () => null }
+  const env = (id: number, text: string, from = 99, replyTo: unknown = null): any => ({
+    msg: { id, text, chat: { id: -200, displayName: 'Group' }, sender: { id: from, displayName: 'Ann', username: null }, getReplyTo: async () => replyTo }
   })
   expect(await action.authorize(env(1, '.story x'))).toBe(false)
   grants = [{ action_slug: StoryAction.slug }]
   expect(await action.authorize(env(1, '.story x'))).toBe(true)
-  await action.handle(env(1, '.story'))
-  await createClient({ url: `file:${file}` }).execute('delete from events')
-  await action.handle(env(2, '.story hello'))
+  // A picture without words says nothing to go on. On its own, the studio thinks of something.
+  await action.handle(env(1, '.story', 99, { text: '' }))
+  const db = createClient({ url: `file:${file}` })
+  await db.execute('delete from events')
+  await action.handle(env(2, '.story'))
   expect(sent).toEqual(['👎', '👀'])
+  const { rows } = await db.execute('select payload from events')
+  expect(JSON.parse(String(rows[0]!.payload)).text).toBe('')
   for (let i = 3; i < 6; i++) await action.handle(env(i, '.story hello'))
   expect(sent.at(-1)).toContain('Try again tomorrow')
   expect(sent.at(-1)!.startsWith('.')).toBe(false)

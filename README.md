@@ -14,6 +14,7 @@ A Telegram bot that runs on your own account. It watches for messages that start
 | `.dlv <link>` | Sends the video |
 | `.dla <link>` | Sends only the audio |
 | `.story <idea>` | Asks for a story video, or the next episode in saga mode |
+| `.story` | Has the studio make something up. As a reply, it uses that message |
 | `.story remix` | In saga mode, mixes everything that the chat came up with into one mess |
 | `.quote` | Saves the message you reply to, or shows a random one from that chat |
 | `.imgbb`, `.steal`, `.yoink` | Uploads the picture you reply to, or the whole album |
@@ -59,7 +60,7 @@ It works at once, also for commands that are still waiting their turn. One that 
 
 ## Story requests
 
-`.story the time Dave got locked in the airlock`, or `.story` as a reply to a message, asks Story studio for a video. Sprentor saves the request in a shared Turso database, reacts 👀 and carries on. The studio does the rest when it's on. A request goes stale after 12 hours (`stale_at`), and is then neither made nor posted.
+`.story the time Dave got locked in the airlock`, or `.story` as a reply to a message, asks Story studio for a video. With no idea at all, the studio picks a kind of story and an idea itself. Sprentor saves the request in a shared Turso database, reacts 👀 and carries on. The studio does the rest when it's on. A request goes stale after 12 hours (`stale_at`), and is then neither made nor posted.
 
 The studio makes the tables in that database. Until it has, `.story` reacts 👎 and logs why.
 
