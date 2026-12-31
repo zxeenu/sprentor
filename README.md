@@ -78,6 +78,10 @@ Set `STORY_EVENTS_URL` and `STORY_EVENTS_TOKEN` in `.env.docker`, then allow peo
 
 The admin can reset the limits in a chat. `.story-reset` does it for everyone there, and as a reply only for that person. It also works as a reply to sprentor's "Try again tomorrow". Stories from before the reset no longer count for them in that chat. Other chats keep their limits.
 
+When a video has been posted, the 👀 on the request becomes 👍. If it didn't work out, or came too late, it becomes 👎. The studio writes this down in a second table, `updates`, which sprentor looks at every 10 seconds.
+
+`.story-set` changes the studio's settings for these videos. Only the admin can use it. On its own it shows them all, `.story-set length` shows what the length can be, and `.story-set length 1:30` changes it. `.story-set pause` and `.story-set resume` stop and start taking requests. The studio checks the change and sprentor posts its answer, usually within 20 seconds. If the studio is off, the change waits for up to an hour.
+
 ## Settings to know about
 
 Sprentor checks its settings before it starts. If one is missing or wrong, it stops, and the log names each of them. `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `DATABASE_URL` and `DOWNLOADS_PATH` are required. The others can be left empty: without `IMGBB_API_KEY` or `STORY_EVENTS_URL`, only `.imgbb` or `.story` fails.

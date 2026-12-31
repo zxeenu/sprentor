@@ -13,6 +13,7 @@ import { QuoteAction } from './actions/quote.action'
 import { RevokeAction } from './actions/revoke.action'
 import { StoryAction } from './actions/story.action'
 import { StoryResetAction } from './actions/story_reset.action'
+import { StorySetAction } from './actions/story_set.action'
 import { SwitchAction } from './actions/switch.action'
 import { commandQueue } from './lib/command_queue'
 import { loadEnv } from './lib/env'
@@ -20,6 +21,7 @@ import { createEnvelope } from './lib/envelope'
 import { PrismaClient } from './lib/generated/prisma/client'
 import { registerControllers, Registry } from './lib/register_controller'
 import { createRouter } from './lib/router'
+import { startStoryUpdates } from './lib/story_updates'
 import type { SlugString } from './lib/types'
 import { startVideoCleanup } from './lib/video_cleanup'
 import { AuthService } from './services/auth.service'
@@ -48,6 +50,7 @@ const registry = new Registry()
   .action(QuoteAction)
   .action(StoryAction)
   .action(StoryResetAction)
+  .action(StorySetAction)
   .action(HelpAction)
   .action(GrantAction)
   .action(GrantToGroupAction)
@@ -152,3 +155,8 @@ commandQueue(router, eventBus$).subscribe()
 // Clear old downloads
 // -----------------------------
 startVideoCleanup()
+
+// -----------------------------
+// Show what Story studio has to say
+// -----------------------------
+if (settings.STORY_EVENTS_URL) startStoryUpdates(tg, self.id)
