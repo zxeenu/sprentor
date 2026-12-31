@@ -5,7 +5,7 @@ import { filter, timeout } from 'rxjs/operators'
 import { SwitchAction } from '../actions/switch.action'
 import { commandQueue } from '../lib/command_queue'
 import { createEnvelope } from '../lib/envelope'
-import { registerControllers } from '../lib/register_controller'
+import { registerControllers, Registry } from '../lib/register_controller'
 import { createRouter } from '../lib/router'
 import type { SlugString } from '../lib/types'
 import { AuthService } from '../services/auth.service'
@@ -30,6 +30,9 @@ test('commands wait for each other, but .disable does not, and stops the ones th
     /** Keeps going until the test ends it. */
     class SlowDownload {
       static slug = 'v1.dl' as const
+      static command = ['.dlv']
+      static meta = { description: '' }
+      static inject = [] as const
       async handle({ messageText }: { messageText: string }) {
         log.push(`start ${messageText}`)
         await new Promise<void>((resolve) => downloads.set(messageText, resolve))
@@ -41,14 +44,10 @@ test('commands wait for each other, but .disable does not, and stops the ones th
     router.registerSingleton(ConfigService, () => config)
     router.registerSingleton(CommandSwitchService, () => switches)
     router.registerSingleton(TelegramClient, () => tg)
-    registerControllers(
-      router,
-      [
-        { cls: SlowDownload, deps: [] },
-        { cls: SwitchAction, deps: [ConfigService, AuthService, CommandSwitchService, TelegramClient] }
-      ],
-      { switches, tg }
-    )
+    registerControllers(router, new Registry().action(SlowDownload).action(SwitchAction).actions, {
+      switches,
+      tg
+    })
 
     const bus$ = new Subject<DomainEvent>()
     const queue = commandQueue(router, bus$).subscribe()

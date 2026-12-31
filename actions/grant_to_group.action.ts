@@ -1,15 +1,16 @@
-import type { TelegramClient } from '@mtcute/bun'
-import type { PrismaClient } from '../lib/generated/prisma/client'
+import { TelegramClient } from '@mtcute/bun'
+import { PrismaClient } from '../lib/generated/prisma/client'
 import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
 import type { TelegramAction } from '../lib/types'
-import type { AuthService } from '../services/auth.service'
-import type { ConfigService } from '../services/config.service'
+import { AuthService } from '../services/auth.service'
+import { ConfigService } from '../services/config.service'
 
 export class GrantToGroupAction implements TelegramAction {
   public static readonly slug = 'v1.grant_to_group_access'
   public static readonly command = ['.grant_to_group']
   public static readonly meta = { description: 'Give everyone here a command: .grant_to_group .dlv', adminOnly: true }
+  public static readonly inject = [ConfigService, AuthService, PrismaClient, TelegramClient] as const
 
   constructor(
     private readonly config: ConfigService,

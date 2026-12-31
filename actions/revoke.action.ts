@@ -1,15 +1,16 @@
-import type { TelegramClient } from '@mtcute/bun'
+import { TelegramClient } from '@mtcute/bun'
 import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
 import type { TelegramAction } from '../lib/types'
-import type { AuthService } from '../services/auth.service'
-import type { ConfigService } from '../services/config.service'
-import type { PrismaClient } from '../lib/generated/prisma/client'
+import { AuthService } from '../services/auth.service'
+import { ConfigService } from '../services/config.service'
+import { PrismaClient } from '../lib/generated/prisma/client'
 
 export class RevokeAction implements TelegramAction {
   public static readonly slug = 'v1.revoke_access'
   public static readonly command = ['.revoke']
   public static readonly meta = { description: 'Take a command away: reply to them with .revoke .dlv', adminOnly: true }
+  public static readonly inject = [ConfigService, AuthService, PrismaClient, TelegramClient] as const
 
   constructor(
     private readonly config: ConfigService,

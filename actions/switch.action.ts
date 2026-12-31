@@ -1,10 +1,10 @@
-import type { TelegramClient } from '@mtcute/bun'
+import { TelegramClient } from '@mtcute/bun'
 import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
 import type { TelegramAction } from '../lib/types'
-import type { AuthService } from '../services/auth.service'
-import { ALL_COMMANDS, type CommandSwitchService } from '../services/command_switch.service'
-import type { ConfigService } from '../services/config.service'
+import { AuthService } from '../services/auth.service'
+import { ALL_COMMANDS, CommandSwitchService } from '../services/command_switch.service'
+import { ConfigService } from '../services/config.service'
 
 /** The killswitch. `.enable all` undoes `.disable all`, and leaves commands off that were switched off by name. */
 export class SwitchAction implements TelegramAction {
@@ -14,6 +14,7 @@ export class SwitchAction implements TelegramAction {
     description: 'Switch a command off or on for everyone but you, in every chat: .disable .dlv, or .disable all for all of them',
     adminOnly: true
   }
+  public static readonly inject = [ConfigService, AuthService, CommandSwitchService, TelegramClient] as const
 
   constructor(
     private readonly config: ConfigService,

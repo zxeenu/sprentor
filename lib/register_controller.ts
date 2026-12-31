@@ -2,24 +2,33 @@ import type { TelegramClient } from '@mtcute/bun'
 import type { CommandSwitchService } from '../services/command_switch.service'
 import { react } from './react'
 import type { createRouter } from './router'
-import type { TelegramAction } from './types'
+import type { TelegramAction, Token } from './types'
 
-// Constructor type with static slug & meta
-export type TelegramActionConstructor = {
-  new (...args: any[]): TelegramAction
-  slug: `v${number}.${string}`
-  meta?: Record<string, any>
+/** For each constructor argument, the class that the router finds it by. */
+type TokensOf<Args extends any[]> = { readonly [K in keyof Args]: Token<Args[K]> }
+
+/** An action class. `inject` has to be what its constructor takes, in the same order. */
+export type ActionClass<Args extends any[] = any[]> = Pick<typeof TelegramAction, 'slug' | 'command' | 'meta'> & {
+  new (...args: Args): TelegramAction
+  inject: NoInfer<TokensOf<Args>>
 }
 
-export type ControllerEntry = {
-  cls: TelegramActionConstructor
-  deps: any[]
+/** Collects what sprentor can do, one call after the other. Only actions for now. */
+export class Registry {
+  readonly actions: ActionClass[] = []
+
+  /** Doesn't compile when the action's `inject` doesn't fit its constructor. */
+  action<Args extends any[]>(cls: ActionClass<Args>) {
+    this.actions.push(cls as unknown as ActionClass)
+    return this
+  }
 }
 
 export type Killswitch = { switches: CommandSwitchService; tg: TelegramClient }
 
-export function registerControllers(router: ReturnType<typeof createRouter>, controllers: ControllerEntry[], { switches, tg }: Killswitch) {
-  for (const { cls: ControllerClass, deps: depTokens } of controllers) {
+export function registerControllers(router: ReturnType<typeof createRouter>, actions: ActionClass[], { switches, tg }: Killswitch) {
+  for (const ControllerClass of actions) {
+    const depTokens = [...ControllerClass.inject]
     const resolvedDeps = depTokens.map((token) => router.resolveDependency(token))
 
     router.registerRoute(

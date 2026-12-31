@@ -1,15 +1,16 @@
-import type { Message, TelegramClient } from '@mtcute/bun'
+import { type Message, TelegramClient } from '@mtcute/bun'
 import { react } from '../lib/react'
 import { isReply } from '../lib/reply'
 import type { Envelope } from '../lib/router'
 import type { TelegramAction } from '../lib/types'
-import type { AuthService } from '../services/auth.service'
-import type { StoryLimitService } from '../services/story_limit.service'
+import { AuthService } from '../services/auth.service'
+import { StoryLimitService } from '../services/story_limit.service'
 
 export class StoryResetAction implements TelegramAction {
   public static readonly slug = 'v1.reset_story_limits'
   public static readonly command = ['.story-reset']
   public static readonly meta = { description: 'Let everyone here ask for stories again, or only the person you reply to', adminOnly: true }
+  public static readonly inject = [TelegramClient, AuthService, StoryLimitService] as const
 
   constructor(
     private readonly tg: TelegramClient,

@@ -18,7 +18,7 @@ import { commandQueue } from './lib/command_queue'
 import { loadEnv } from './lib/env'
 import { createEnvelope } from './lib/envelope'
 import { PrismaClient } from './lib/generated/prisma/client'
-import { registerControllers } from './lib/register_controller'
+import { registerControllers, Registry } from './lib/register_controller'
 import { createRouter } from './lib/router'
 import type { SlugString } from './lib/types'
 import { startVideoCleanup } from './lib/video_cleanup'
@@ -40,33 +40,32 @@ const prisma = new PrismaClient({ adapter })
 // -----------------------------
 const router = createRouter()
 
-const REGISTERED_ACTIONS = [
-  { cls: ImgBBStoreAction, deps: [TelegramClient, GrantService] },
-  { cls: ImageBBGetAction, deps: [TelegramClient, GrantService] },
-  { cls: DownloadVideoAction, deps: [TelegramClient, GrantService] },
-  { cls: DownloadAudioAction, deps: [TelegramClient, GrantService] },
-  { cls: QuoteAction, deps: [TelegramClient, GrantService, QuoteService] },
-  { cls: StoryAction, deps: [TelegramClient, AuthService, GrantService, StoryLimitService] },
-  { cls: StoryResetAction, deps: [TelegramClient, AuthService, StoryLimitService] },
-  { cls: HelpAction, deps: [TelegramClient, AuthService, GrantService, ConfigService, CommandSwitchService] },
-  { cls: GrantAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] },
-  { cls: GrantToGroupAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] },
-  { cls: RevokeAction, deps: [ConfigService, AuthService, PrismaClient, TelegramClient] },
-  { cls: SwitchAction, deps: [ConfigService, AuthService, CommandSwitchService, TelegramClient] }
-]
+const registry = new Registry()
+  .action(ImgBBStoreAction)
+  .action(ImageBBGetAction)
+  .action(DownloadVideoAction)
+  .action(DownloadAudioAction)
+  .action(QuoteAction)
+  .action(StoryAction)
+  .action(StoryResetAction)
+  .action(HelpAction)
+  .action(GrantAction)
+  .action(GrantToGroupAction)
+  .action(RevokeAction)
+  .action(SwitchAction)
 
 // -----------------------------
 // Telegram command to function handlers
 // -----------------------------
 // A Map, because a plain object also has keys like `constructor`.
-const COMMAND_HANDLERS = new Map<string, SlugString>(REGISTERED_ACTIONS.flatMap(({ cls }) => cls.command.map((name) => [name, cls.slug] as const)))
+const COMMAND_HANDLERS = new Map<string, SlugString>(registry.actions.flatMap((cls) => cls.command.map((name) => [name, cls.slug] as const)))
 console.log(COMMAND_HANDLERS)
 
 // Configs
 const config = new ConfigService()
 config.setCommandHandlers(COMMAND_HANDLERS)
 config.setCommands(
-  REGISTERED_ACTIONS.map(({ cls }) => ({ slug: cls.slug, names: cls.command, description: cls.meta.description, adminOnly: 'adminOnly' in cls.meta }))
+  registry.actions.map((cls) => ({ slug: cls.slug, names: cls.command, description: cls.meta.description, adminOnly: cls.meta.adminOnly ?? false }))
 )
 
 // -----------------------------
@@ -103,7 +102,7 @@ router.registerDependency(GrantService, 'singleton', () => new GrantService(pris
 // -----------------------------
 // Route Reg
 // -----------------------------
-registerControllers(router, REGISTERED_ACTIONS, { switches, tg })
+registerControllers(router, registry.actions, { switches, tg })
 
 router.registerErrorHandler((obj) => {
   console.log('Something went wrong...', obj)

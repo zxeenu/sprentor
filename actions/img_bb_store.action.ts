@@ -1,9 +1,9 @@
-import type { Photo, TelegramClient } from '@mtcute/bun'
+import { type Photo, TelegramClient } from '@mtcute/bun'
 import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
 import { tryCatch } from '../lib/try_catch'
 import type { TelegramAction } from '../lib/types'
-import type { GrantService } from '../services/grant.service'
+import { GrantService } from '../services/grant.service'
 
 /** Commands run one at a time, so a stuck upload must not hold up the others. */
 const UPLOAD_TIMEOUT = 60_000
@@ -12,6 +12,7 @@ export class ImgBBStoreAction implements TelegramAction {
   public static readonly slug = 'v1.img_bb_store'
   public static readonly command = ['.imgbb', '.steal', '.yoink']
   public static readonly meta = { description: 'Upload a picture to imgbb. Hahahaha' }
+  public static readonly inject = [TelegramClient, GrantService] as const
 
   constructor(
     private readonly tg: TelegramClient,

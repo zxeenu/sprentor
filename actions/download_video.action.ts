@@ -1,15 +1,16 @@
-import { InputMedia, type TelegramClient } from '@mtcute/bun'
+import { InputMedia, TelegramClient } from '@mtcute/bun'
 import { askedBy, getMedia, requestedLink } from '../lib/media_request'
 import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
 import { tryCatch } from '../lib/try_catch'
 import type { TelegramAction } from '../lib/types'
-import type { GrantService } from '../services/grant.service'
+import { GrantService } from '../services/grant.service'
 
 export class DownloadVideoAction implements TelegramAction {
   public static readonly slug = 'v1.download_stream_video'
   public static readonly command = ['.dlv']
   public static readonly meta = { description: 'Download a video from a link, or from the link you reply to' }
+  public static readonly inject = [TelegramClient, GrantService] as const
 
   constructor(
     private readonly tg: TelegramClient,

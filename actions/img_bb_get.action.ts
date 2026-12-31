@@ -1,13 +1,14 @@
-import { type TelegramClient } from '@mtcute/bun'
+import { TelegramClient } from '@mtcute/bun'
 import { react } from '../lib/react'
 import type { Envelope } from '../lib/router'
 import type { TelegramAction } from '../lib/types'
-import type { GrantService } from '../services/grant.service'
+import { GrantService } from '../services/grant.service'
 
 export class ImageBBGetAction implements TelegramAction {
   public static readonly slug = 'v1.imgbb_get_link'
   public static readonly command = ['.imgbb-link']
   public static readonly meta = { description: 'Get the imgbb link' }
+  public static readonly inject = [TelegramClient, GrantService] as const
 
   constructor(
     private readonly tg: TelegramClient,
