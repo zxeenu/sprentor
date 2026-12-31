@@ -3,7 +3,7 @@
 A Telegram bot that runs on your own account. It watches for messages that start with a dot, such as `.dlv`, and only does what you, the admin, allowed each person to use.
 
 - **Downloads** videos and audio from a link.
-- **Story videos:** friends ask with `.story`, and [Story studio](https://github.com/zxeenu/story-studio) makes the video.
+- **Story videos:** friends ask with `.story`, and [Story studio](https://github.com/zxeenu/story-studio) makes the video. A chat can also tell one long story together.
 - **Quotes** that a chat wants to remember.
 - **Uploads pictures** to imgbb.
 
@@ -13,7 +13,8 @@ A Telegram bot that runs on your own account. It watches for messages that start
 |---|---|
 | `.dlv <link>` | Sends the video |
 | `.dla <link>` | Sends only the audio |
-| `.story <idea>` | Asks for a story video |
+| `.story <idea>` | Asks for a story video, or the next episode in saga mode |
+| `.story remix` | In saga mode, mixes everything that the chat came up with into one mess |
 | `.quote` | Saves the message you reply to, or shows a random one from that chat |
 | `.imgbb`, `.steal`, `.yoink` | Uploads the picture you reply to, or the whole album |
 | `.imgbb-link` | Sends the link to the imgbb page |
@@ -29,6 +30,7 @@ Only for the admin:
 | `.disable .dlv`, `.enable .dlv` | Switches a command off or on, in every chat |
 | `.story-reset` | Resets the story limits in this chat |
 | `.story-set` | Shows or changes the settings for story videos |
+| `.story-set saga` | Starts, loads and undoes the stories a chat tells together |
 
 Sprentor reacts 👀 when it has started, 👍 when it's done, and 👎 when it didn't work or isn't allowed right now. Someone who was never granted a command gets no answer at all.
 
@@ -79,6 +81,22 @@ Only the admin can do this:
 ```
 
 The studio checks the change, and sprentor posts its answer, usually within 20 seconds. If the studio is off, the change waits for up to an hour. The settings are explained in [the studio's README](https://github.com/zxeenu/story-studio#settings-for-requests).
+
+### Sagas
+
+In saga mode, every `.story` in a chat adds an episode to the story that the chat tells together. The studio keeps track of it, and sprentor only passes on what was typed. The admin turns it on, for all chats at once:
+
+```
+.story-set saga on                            turns saga mode on, or off again
+.story-set saga                               shows which saga is open in this chat
+.story-set saga new Toaster Wars: the plot    starts one, with a context if you like
+.story-set saga load Toaster Wars             goes on with an older one
+.story-set saga list                          shows all sagas of this chat
+.story-set saga undo                          takes the last line out
+.story-set saga rename Bread Wars             renames the open one
+```
+
+`.story remix` makes one mess of the whole saga, and `.story remix Toaster Wars` does that to another one from the same chat. Everyone who can use `.story` can do this, and it counts towards their limit. Everything after `.story-set` is cut off after 200 letters, so write a longer context on the studio's **Sagas** page. More about sagas is in [the studio's README](https://github.com/zxeenu/story-studio#sagas).
 
 ## Settings to know about
 
