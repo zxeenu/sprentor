@@ -44,3 +44,17 @@ model StoryLimitReset {
 
   @@id([chat_id, user_id])
 }
+
+/// Messages that people saved with .quote. The text is a copy, so it stays when the message is deleted.
+model Quote {
+  id               Int      @id @default(autoincrement())
+  chat_id          String
+  message_id       Int
+  author_name      String
+  text             String
+  said_at          DateTime
+  saved_at         DateTime @default(now())
+  saved_by_user_id String
+
+  @@unique([chat_id, message_id])
+}

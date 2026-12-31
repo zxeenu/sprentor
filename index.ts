@@ -2,12 +2,14 @@ import { TelegramClient } from '@mtcute/bun'
 import { Dispatcher } from '@mtcute/dispatcher'
 import { PrismaLibSql } from '@prisma/adapter-libsql'
 import { Subject } from 'rxjs'
+import { DownloadAudioAction } from './actions/download_audio.action'
 import { DownloadVideoAction } from './actions/download_video.action'
 import { GrantAction } from './actions/grant.action'
 import { GrantToGroupAction } from './actions/grant_to_group.action'
 import { HelpAction } from './actions/help.action'
 import { ImageBBGetAction } from './actions/img_bb_get.action'
 import { ImgBBStoreAction } from './actions/img_bb_store.action'
+import { QuoteAction } from './actions/quote.action'
 import { RevokeAction } from './actions/revoke.action'
 import { StoryAction } from './actions/story.action'
 import { StoryResetAction } from './actions/story_reset.action'
@@ -25,6 +27,7 @@ import { CommandSwitchService } from './services/command_switch.service'
 import { ConfigService } from './services/config.service'
 import { type DomainEvent, EventEmitter } from './services/event_emitter.service'
 import { GrantService } from './services/grant.service'
+import { QuoteService } from './services/quote.service'
 import { StoryLimitService } from './services/story_limit.service'
 
 const settings = loadEnv()
@@ -41,6 +44,8 @@ const REGISTERED_ACTIONS = [
   { cls: ImgBBStoreAction, deps: [TelegramClient, GrantService] },
   { cls: ImageBBGetAction, deps: [TelegramClient, GrantService] },
   { cls: DownloadVideoAction, deps: [TelegramClient, GrantService] },
+  { cls: DownloadAudioAction, deps: [TelegramClient, GrantService] },
+  { cls: QuoteAction, deps: [TelegramClient, GrantService, QuoteService] },
   { cls: StoryAction, deps: [TelegramClient, AuthService, GrantService, StoryLimitService] },
   { cls: StoryResetAction, deps: [TelegramClient, AuthService, StoryLimitService] },
   { cls: HelpAction, deps: [TelegramClient, AuthService, GrantService, ConfigService, CommandSwitchService] },
@@ -89,6 +94,7 @@ router.registerDependency(ConfigService, 'singleton', () => config)
 router.registerDependency(PrismaClient, 'singleton', () => prisma)
 const switches = new CommandSwitchService(prisma, router.resolveDependency(AuthService))
 router.registerDependency(CommandSwitchService, 'singleton', () => switches)
+router.registerDependency(QuoteService, 'singleton', () => new QuoteService(prisma))
 router.registerDependency(StoryLimitService, 'singleton', () => new StoryLimitService(prisma))
 router.registerDependency(GrantService, 'singleton', () => new GrantService(prisma, router.resolveDependency(AuthService)))
 

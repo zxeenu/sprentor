@@ -1,5 +1,6 @@
 import type { Message, TelegramClient } from '@mtcute/bun'
 import { react } from '../lib/react'
+import { isReply } from '../lib/reply'
 import type { Envelope } from '../lib/router'
 import type { TelegramAction } from '../lib/types'
 import type { AuthService } from '../services/auth.service'
@@ -25,9 +26,7 @@ export class StoryResetAction implements TelegramAction {
     if (!msg) throw new Error('No msg found')
 
     let userId: number | null = null
-    const reply = msg.replyToMessage
-    // In a forum, every message that isn't a reply counts as one to the start of its topic.
-    if (reply && !(reply.isForumTopic && reply.id === reply.threadId)) {
+    if (isReply(msg)) {
       let target: Message | null = await msg.getReplyTo()
       // Sprentor's own "try again tomorrow" is about whoever it answers.
       if (target?.sender.type === 'user' && target.sender.isSelf && target.text.startsWith('🤖')) target = await this.tg.getReplyTo(target)

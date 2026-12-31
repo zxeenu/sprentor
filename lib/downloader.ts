@@ -1,5 +1,5 @@
 import { spawn } from 'child_process'
-import { mkdirSync, readdirSync, unlinkSync } from 'fs'
+import { mkdirSync, readdirSync, readFileSync, unlinkSync } from 'fs'
 import { join } from 'path'
 
 type DownloadOptions = {
@@ -15,6 +15,10 @@ const JS_RUNTIMES = ['--js-runtimes', 'bun']
 const TIMEOUT = 10 * 60 * 1000
 /** The most that Telegram takes from an account without Premium. */
 const MAX_SIZE = '2000M'
+
+/** Next to the audio. yt-dlp adds a line to it for every download. */
+const INFO_FILE = 'info.jsonl'
+const INFO_TEMPLATE = 'after_move:%(.{title,track,artist,uploader,duration})j'
 
 export class DownloadTimeout extends Error {}
 
@@ -46,17 +50,38 @@ function runYtDlp(args: string[], timeout: number) {
 
 /**
  * The finished download in a folder, or null. While yt-dlp is busy, or after it failed, there are only files with more
- * in their name, like `<name>.mp4.part`, `<name>.f137.mp4` and `<name>.temp.mp4`.
+ * in their name, like `<name>.mp4.part`, `<name>.f137.mp4` and `<name>.temp.mp4`. Audio is only finished as an m4a:
+ * anything else still has to be converted.
  */
-export function finishedFile(dir: string, filename: string) {
+export function finishedFile(dir: string, filename: string, type: 'audio' | 'video' = 'video') {
   let files: string[]
   try {
     files = readdirSync(dir)
   } catch {
     return null // nothing was downloaded here yet
   }
-  const file = files.find((f) => f.startsWith(`${filename}.`) && /^[a-z0-9]+$/i.test(f.slice(filename.length + 1)) && !/\.(part|ytdl)$/i.test(f))
+  const file = files.find(
+    (f) =>
+      f.startsWith(`${filename}.`) &&
+      /^[a-z0-9]+$/i.test(f.slice(filename.length + 1)) &&
+      !/\.(part|ytdl)$/i.test(f) &&
+      (type === 'video' || f.endsWith('.m4a'))
+  )
   return file ? join(dir, file) : null
+}
+
+/** What yt-dlp said about the audio in this folder. All of it can be missing. */
+export function audioInfo(dir: string): { title?: string; performer?: string; duration?: number } {
+  try {
+    const info = JSON.parse(readFileSync(join(dir, INFO_FILE), 'utf8').trim().split('\n').at(-1)!)
+    return {
+      title: info.track || info.title || undefined,
+      performer: info.artist || info.uploader || undefined,
+      duration: info.duration ? Math.round(info.duration) : undefined
+    }
+  } catch {
+    return {}
+  }
 }
 
 export async function downloadMediaObject(url: string, options: DownloadOptions, timeout = TIMEOUT) {
@@ -66,11 +91,15 @@ export async function downloadMediaObject(url: string, options: DownloadOptions,
 
   const outTemplate = join(dir, `${filename}.%(ext)s`)
 
-  const format = type === 'audio' ? 'worstaudio[ext=m4a]/worstaudio' : 'bv*[ext=mp4]+ba/bestvideo+bestaudio/best'
+  const formatArgs =
+    type === 'audio'
+      ? // Some sites only have video with sound, so -x takes the sound out of that. One track, also from a playlist.
+        ['-f', 'ba[ext=m4a]/ba/b', '-x', '--audio-format', 'm4a', '--no-playlist', '-I', '1', '--print-to-file', INFO_TEMPLATE, join(dir, INFO_FILE)]
+      : ['-f', 'bv*[ext=mp4]+ba/bestvideo+bestaudio/best', '--merge-output-format', 'mp4']
 
-  await runYtDlp(['--quiet', ...JS_RUNTIMES, '--max-filesize', MAX_SIZE, '-f', format, '--merge-output-format', 'mp4', '-o', outTemplate, '--', url], timeout)
+  await runYtDlp(['--quiet', ...JS_RUNTIMES, '--max-filesize', MAX_SIZE, ...formatArgs, '-o', outTemplate, '--', url], timeout)
 
-  const fullPath = finishedFile(dir, filename)
+  const fullPath = finishedFile(dir, filename, type)
   if (!fullPath) throw new Error(`yt-dlp downloaded nothing. The file may be larger than ${MAX_SIZE}`)
 
   if (withExtension) return fullPath
